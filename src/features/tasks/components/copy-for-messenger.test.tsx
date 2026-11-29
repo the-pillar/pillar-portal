@@ -197,4 +197,29 @@ describe("CopyForMessenger", () => {
       vi.useRealTimers()
     }
   })
+
+  it("names Copy and Share for a label, and gives each instance its own text box (Story 8.22)", async () => {
+    const user = userEvent.setup({ writeToClipboard: false })
+    vi.stubGlobal("navigator", {
+      clipboard: { writeText: vi.fn().mockRejectedValue(new Error("no")) },
+    })
+    render(
+      <>
+        <CopyForMessenger message="one" label="First" />
+        <CopyForMessenger message="two" label="Second" />
+      </>
+    )
+
+    await user.click(
+      screen.getByRole("button", { name: "Copy for Messenger: First" })
+    )
+    await user.click(
+      screen.getByRole("button", { name: "Copy for Messenger: Second" })
+    )
+
+    const boxes = screen.getAllByRole("textbox")
+    expect(boxes).toHaveLength(2)
+    expect(boxes[0].id).not.toBe(boxes[1].id)
+    expect(boxes[0]).toHaveAccessibleName("Message to copy")
+  })
 })

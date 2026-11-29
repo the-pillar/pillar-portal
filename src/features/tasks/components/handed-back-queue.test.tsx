@@ -215,6 +215,24 @@ describe("HandedBackQueue", () => {
     expect(rows()).toHaveLength(2)
   })
 
+  it("keeps the order rows first rendered in, and gives each row a focusable id (Story 8.22)", () => {
+    const { rerender } = render(<Page slots={[NEXT_WEEK]} />)
+
+    // A new row the server sorts first still joins at the end.
+    rerender(<Page slots={[RENAMED, NEXT_WEEK]} />)
+
+    expect(
+      screen
+        .getAllByRole("heading", { level: 3 })
+        .map((title) => title.textContent)
+    ).toEqual(["test due next week", "3.7 check (edit) renamed"])
+    expect(rowFor("test due next week")).toHaveAttribute(
+      "id",
+      `handed-back-row-${NEXT_WEEK.slotId}`
+    )
+    expect(rowFor("test due next week")).toHaveAttribute("tabindex", "-1")
+  })
+
   it("counts two slots on one task as two rows", () => {
     render(
       <Page

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react"
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react"
 import { Check, Copy, Share } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/toast"
@@ -22,8 +22,14 @@ const subscribeNever = () => () => {}
 export function CopyForMessenger({
   message,
   onCopied,
+  label,
 }: {
   message: string
+  /**
+   * Names the buttons when several share a page: Copy reads "Copy for
+   * Messenger: <label>" and Share "Share: <label>".
+   */
+  label?: string
   /** Called after a copy that worked (Story 8.9 records it). */
   onCopied?: () => void | Promise<unknown>
 }) {
@@ -40,6 +46,7 @@ export function CopyForMessenger({
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const button = useRef<HTMLButtonElement>(null)
   const box = useRef<HTMLTextAreaElement>(null)
+  const boxId = useId()
 
   useEffect(() => () => clearTimeout(timer.current), [])
 
@@ -97,6 +104,9 @@ export function CopyForMessenger({
           type="button"
           variant="outline"
           onClick={copy}
+          aria-label={
+            label === undefined ? undefined : `Copy for Messenger: ${label}`
+          }
           className="min-h-11 px-3"
         >
           {copied ? (
@@ -111,6 +121,7 @@ export function CopyForMessenger({
             type="button"
             variant="outline"
             onClick={share}
+            aria-label={label === undefined ? undefined : `Share: ${label}`}
             className="min-h-11 px-3"
           >
             <Share aria-hidden className="size-4" />
@@ -120,12 +131,12 @@ export function CopyForMessenger({
       </div>
       {manual && (
         <div className="flex flex-col gap-1">
-          <label htmlFor="messenger-message" className="sr-only">
+          <label htmlFor={boxId} className="sr-only">
             Message to copy
           </label>
           <textarea
             ref={box}
-            id="messenger-message"
+            id={boxId}
             readOnly
             rows={3}
             value={message}

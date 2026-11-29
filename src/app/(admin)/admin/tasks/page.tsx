@@ -9,8 +9,10 @@ import {
   getReviewQueue,
   getTaskFormOptions,
   HandedBackQueue,
+  HiddenTabCount,
   ReviewQueue,
   NewTaskLink,
+  TaskChangesRefresher,
 } from "@/features/tasks"
 
 import { requireAdmin } from "../../require-admin"
@@ -28,8 +30,11 @@ const HEADING_ID = "admin-tasks-heading"
 // which doesn't stop this page rendering; the commands themselves are the
 // actual authority (AD-4). Both queues and the form options are read
 // together, with no Suspense boundary, so a queue never streams in above
-// the button, and no Realtime, so a refresh can't
-// pull a row and its open dialog away mid-note. The reassign picker's
+// the button. It listens live (Story 8.22): the refresher refreshes it while
+// the tab is hidden too, and waits while a dialog or menu is open, so a
+// refresh can't pull a row and its open dialog away mid-note; the queues
+// keep their rows' order. A hidden tab's title leads with the review
+// count. The reassign picker's
 // members are built only when there is a slot to reassign, from the form
 // options already read, adding just the load counts. The h1 is the focus
 // target when a reviewed or reassigned row leaves the page.
@@ -53,6 +58,8 @@ export default async function AdminTasksPage() {
       >
         Tasks
       </h1>
+      <TaskChangesRefresher live />
+      <HiddenTabCount count={reviewQueue.length} />
       <HandedBackQueue
         slots={handedBack}
         options={reassignOptions}

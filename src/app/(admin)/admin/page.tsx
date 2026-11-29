@@ -8,12 +8,15 @@ import {
   getMyOnboarding,
   OnboardingChecklist,
   OnboardingTour,
+  recordCopiedTaskAction,
   recordOnboardingAction,
 } from "@/features/members"
 import {
   canCreateTask,
   hasCreatedTaskForViewer,
+  HiddenTabCount,
   NewTaskTrigger,
+  TaskChangesRefresher,
 } from "@/features/tasks"
 import { recordErrorEvent } from "@/lib/record-error-event"
 
@@ -81,13 +84,15 @@ async function AdminHomeBody({ tourAgain }: { tourAgain: boolean }) {
       }),
     ])
 
+  const reviewCount =
+    cards.find((card) => card.id === "review-queue")?.count ?? 0
   const onboard = onboarding?.tourAndChecklist ? onboarding : null
 
   // One grid: "Needs you" and, from lg, the checklist beside it, then the
   // Email section across both. The tour is a portal, so it takes no cell.
   return (
     <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
-      <AdminHomeCards cards={cards} />
+      <AdminHomeCards cards={cards} onCopied={recordCopiedTaskAction} />
       {onboard && !onboard.checklistDone && (
         <OnboardingChecklist
           className="max-w-xl lg:mt-11"
@@ -124,6 +129,8 @@ async function AdminHomeBody({ tourAgain }: { tourAgain: boolean }) {
           <QuotaMeter status={quota} now={new Date()} className="mt-3" />
         </section>
       )}
+      <TaskChangesRefresher live />
+      <HiddenTabCount count={reviewCount} />
     </div>
   )
 }
@@ -133,7 +140,12 @@ async function readCard(source: AdminHomeCount): Promise<AdminHomeCard> {
   if ("rows" in source) {
     const { rows, linkLabel, ...card } = source
     const read = await rows()
-    return { ...card, count: read.length, preview: { rows: read, linkLabel } }
+    return {
+      ...card,
+      count: read.length,
+      preview:
+        linkLabel === undefined ? { rows: read } : { rows: read, linkLabel },
+    }
   }
   const { count, ...card } = source
   return { ...card, count: await count() }

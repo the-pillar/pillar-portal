@@ -158,6 +158,31 @@ describe("ReviewQueue", () => {
     ).toEqual(["Lay out the spread", "Write the column"])
   })
 
+  it("keeps the order rows first rendered in, a new row joining at the end, and moves focus to the neighbor with a message when someone else's change removes the focused row (Story 8.22)", () => {
+    const { rerender } = render(<Page tasks={[SPREAD, COLUMN]} />)
+    const titles = () =>
+      screen
+        .getAllByRole("heading", { level: 3 })
+        .map((title) => title.textContent)
+
+    // The server now lists the new task first.
+    const NEW = { ...card(9, "Cover the fair"), dueAt: "2098-01-01T00:00:00Z" }
+    rerender(<Page tasks={[NEW, SPREAD, COLUMN]} />)
+    expect(titles()).toEqual([
+      "Lay out the spread",
+      "Write the column",
+      "Cover the fair",
+    ])
+
+    markDone("Lay out the spread").focus()
+    rerender(<Page tasks={[NEW, COLUMN]} />)
+
+    expect(document.activeElement).toBe(row(COLUMN))
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Lay out the spread left the queue."
+    )
+  })
+
   it("shows each role's links under its label, in the order given, and nothing for a task without links", () => {
     render(<Page tasks={[SPREAD, COLUMN]} />)
 

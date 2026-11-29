@@ -19,6 +19,8 @@ const {
   NewTaskLink,
   ReviewQueue,
   HandedBackQueue,
+  TaskChangesRefresher,
+  HiddenTabCount,
   requireAdmin,
   recordCopiedTaskAction,
 } = vi.hoisted(() => ({
@@ -36,6 +38,8 @@ const {
   ),
   ReviewQueue: vi.fn(() => null),
   HandedBackQueue: vi.fn(() => null),
+  TaskChangesRefresher: vi.fn(() => null),
+  HiddenTabCount: vi.fn(() => null),
   requireAdmin: vi.fn(),
   recordCopiedTaskAction: vi.fn(),
 }))
@@ -49,6 +53,8 @@ vi.mock("@/features/tasks", () => ({
   NewTaskLink,
   ReviewQueue,
   HandedBackQueue,
+  TaskChangesRefresher,
+  HiddenTabCount,
 }))
 vi.mock("../../require-admin", () => ({ requireAdmin }))
 vi.mock("@/features/members", () => ({ recordCopiedTaskAction }))
@@ -147,7 +153,8 @@ describe("AdminTasksPage", () => {
     mockReads()
 
     const page = (await AdminTasksPage()) as PageElement
-    const [h1, handedBack, queue, button] = page.props.children as PageElement[]
+    const [h1, refresher, count, handedBack, queue, button] = page.props
+      .children as PageElement[]
 
     expect(h1.type).toBe("h1")
     expect(h1.props.children).toBe("Tasks")
@@ -155,6 +162,12 @@ describe("AdminTasksPage", () => {
     expect(h1.props.id).toBeTruthy()
     expect(h1.props.tabIndex).toBe(-1)
     expect(h1.props.className).toContain("focus-visible:outline-2")
+
+    // Live, with the review queue's length for a hidden tab's title.
+    expect(refresher.type).toBe(TaskChangesRefresher)
+    expect(refresher.props).toEqual({ live: true })
+    expect(count.type).toBe(HiddenTabCount)
+    expect(count.props).toEqual({ count: QUEUE.length })
 
     expect(handedBack.type).toBe(HandedBackQueue)
     expect(handedBack.props).toEqual({
@@ -214,7 +227,7 @@ describe("AdminTasksPage", () => {
     mockReads({ canCreate: false })
 
     const page = (await AdminTasksPage()) as PageElement
-    const [, , , button] = page.props.children as PageElement[]
+    const [, , , , , button] = page.props.children as PageElement[]
 
     expect(button).toBeFalsy()
   })
@@ -232,7 +245,7 @@ describe("AdminTasksPage", () => {
     mockReads({ handedBack: [] })
 
     const page = (await AdminTasksPage()) as PageElement
-    const [, handedBack] = page.props.children as PageElement[]
+    const [, , , handedBack] = page.props.children as PageElement[]
 
     expect(getReassignOptions).not.toHaveBeenCalled()
     expect(getTaskFormOptions).toHaveBeenCalledOnce()
