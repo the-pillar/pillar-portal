@@ -46,6 +46,7 @@ export function WhatsMineTasks({
                       slotLabel={`${item.roleLabel}, ${item.task.title}`}
                       rowId={focusTargetId}
                       taskColumn={item.task.column}
+                      assignerName={item.assignerName}
                     />
                   )}
                 </TaskCard>

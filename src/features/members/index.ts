@@ -24,6 +24,7 @@ export { MemberApprovalsSkeleton } from "./components/member-approvals-skeleton"
 export { MemberMenu } from "./components/member-menu"
 export type { MemberMenuExtraLink } from "./components/member-menu"
 export { FirstRunCard } from "./components/first-run-card"
+export { FirstRunHint } from "./components/first-run-hint"
 export { OnboardingChecklist } from "./components/onboarding-checklist"
 export type { ChecklistItems } from "./components/onboarding-checklist"
 export { OnboardingTour } from "./components/onboarding-tour"
@@ -47,6 +48,7 @@ export {
   getMemberApprovals,
   getMyHomeScope,
   getMyOnboarding,
+  isFirstRunOpen,
   requireActiveMember,
 } from "./queries"
 export type {

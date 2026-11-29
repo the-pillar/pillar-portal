@@ -123,7 +123,7 @@ function Approvals({ members = [MEMBER] }: { members?: PendingMember[] }) {
 
 const heading = () => screen.getByRole("heading", { name: "Awaiting approval" })
 const pickButton = () =>
-  screen.getByRole("button", { name: "Pick positions, Ana Reyes" })
+  screen.getByRole("button", { name: "Pick positions to approve, Ana Reyes" })
 const declineButton = () =>
   screen.getByRole("button", { name: "Decline, Ana Reyes" })
 const approveButton = () =>
@@ -236,7 +236,7 @@ describe("PendingMemberCard", () => {
         .map((box) => box.getAttribute("aria-checked"))
     ).toEqual(["false", "false"])
     expect(checkbox("Staff Writer").parentElement).toHaveClass("min-h-11")
-    expect(approveButton()).toBeDisabled()
+    expect(approveButton()).toHaveAttribute("aria-disabled", "true")
     expect(approveButton()).toHaveClass("min-h-11")
     expect(await axeViolations(container)).toEqual([])
   })
@@ -275,7 +275,7 @@ describe("PendingMemberCard", () => {
     await user.click(checkbox("Staff Photojournalist"))
 
     expect(primarySelect()).toBeInTheDocument()
-    expect(approveButton()).toBeDisabled()
+    expect(approveButton()).toHaveAttribute("aria-disabled", "true")
     expect(await axeViolations(container)).toEqual([])
 
     await user.click(primarySelect()!)
@@ -292,10 +292,53 @@ describe("PendingMemberCard", () => {
 
     await user.click(checkbox("Staff Photojournalist"))
     expect(primarySelect()).toBeInTheDocument()
-    expect(approveButton()).toBeDisabled()
+    expect(approveButton()).toHaveAttribute("aria-disabled", "true")
 
     await choosePrimary(user, "Online Manager")
     expect(approveButton()).toBeEnabled()
+  })
+
+  it("explains why Approve can't act yet, and clears the reason once a primary is picked", async () => {
+    const user = userEvent.setup()
+    render(<Approvals />)
+
+    await user.click(pickButton())
+
+    expect(approveButton()).toHaveAccessibleDescription(
+      "Pick a position and mark one primary to approve."
+    )
+    await user.click(checkbox("Staff Writer"))
+    expect(
+      screen.queryByText("Pick a position and mark one primary to approve.")
+    ).toBeNull()
+    expect(approveButton()).not.toHaveAttribute("aria-describedby")
+  })
+
+  it("is focusable while it can't act, and pressing it sends nothing, focusing the first checkbox with none checked", async () => {
+    const user = userEvent.setup()
+    render(<Approvals />)
+
+    await user.click(pickButton())
+    approveButton().focus()
+    expect(approveButton()).toHaveFocus()
+
+    await user.click(approveButton())
+
+    expect(approveMemberAction).not.toHaveBeenCalled()
+    expect(checkbox("Staff Writer")).toHaveFocus()
+  })
+
+  it("focuses the Primary position select when pressed with two checked and none chosen", async () => {
+    const user = userEvent.setup()
+    render(<Approvals />)
+
+    await user.click(pickButton())
+    await user.click(checkbox("Staff Writer"))
+    await user.click(checkbox("Staff Photojournalist"))
+    await user.click(approveButton())
+
+    expect(approveMemberAction).not.toHaveBeenCalled()
+    expect(primarySelect()).toHaveFocus()
   })
 
   it("says Choose one in the primary select until a primary is chosen, and again after it is unchecked", async () => {
@@ -314,7 +357,7 @@ describe("PendingMemberCard", () => {
     await user.click(checkbox("Online Manager"))
     await user.click(checkbox("Staff Photojournalist"))
     expect(primarySelect()).toHaveTextContent("Choose one")
-    expect(approveButton()).toBeDisabled()
+    expect(approveButton()).toHaveAttribute("aria-disabled", "true")
   })
 
   it("approves with the checked positions in the picker's order, then toasts and focuses the heading", async () => {
@@ -605,7 +648,7 @@ describe("PendingMemberCard", () => {
     )
 
     const otherPick = screen.getByRole("button", {
-      name: "Pick positions, Ben Cruz",
+      name: "Pick positions to approve, Ben Cruz",
     })
     await user.click(otherPick)
     expect(otherPick).toHaveFocus()

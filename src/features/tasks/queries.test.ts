@@ -178,6 +178,7 @@ const TASK_ROW = {
   revision_note: null,
   revision_note_by: null,
   revision_note_at: null,
+  created_by: null,
   updated_at: "2026-10-30T02:15:42.123456+00:00",
   done_at: null,
   owning_section_id: null,
@@ -308,7 +309,7 @@ describe("getTaskDetail", () => {
     const tasks = calls.find((c) => c.table === "tasks")!
     expect(tasks.calls).toContainEqual([
       "select",
-      "id, title, description, due_at, reference_urls, column, revision_note, revision_note_by, revision_note_at, updated_at, moved_at, done_at, owning_section_id, owning_desk_id, sections(name), desks(name)",
+      "id, title, description, due_at, reference_urls, column, revision_note, revision_note_by, revision_note_at, created_by, updated_at, moved_at, done_at, owning_section_id, owning_desk_id, sections(name), desks(name)",
     ])
     expect(tasks.calls).toContainEqual(["eq", "id", TASK_ID])
     const slots = calls.find((c) => c.table === "task_assignments")!
@@ -355,6 +356,7 @@ describe("getTaskDetail", () => {
       id: TASK_ID,
       title: "Lay out the spread",
       description: "Two pages.",
+      assignerName: "the Editorial Board",
       ownerName: "Layout",
       ownerId: "layout",
       dueAt: "2026-10-31T15:30:00+00:00",
@@ -517,6 +519,39 @@ describe("getTaskDetail", () => {
       "id",
       [HEAD_LAYOUT, STAFF_WRITER, FORMER, APPROVER],
     ])
+  })
+
+  it("names the task's creator from member_directory, reading that name with the others", async () => {
+    const CREATOR = "00000000-0000-4000-8000-0000000000dd"
+    const { calls } = mockDetail({
+      task: { ...TASK_ROW, created_by: CREATOR },
+      members: [
+        { id: HEAD_LAYOUT, name: "Head Layout Artist" },
+        { id: CREATOR, name: "Online Manager" },
+      ],
+    })
+
+    const detail = await getTaskDetail(TASK_ID)
+
+    expect(detail?.assignerName).toBe("Online Manager")
+    const directory = calls.find((c) => c.table === "member_directory")!
+    expect(directory.calls).toContainEqual([
+      "in",
+      "id",
+      [HEAD_LAYOUT, STAFF_WRITER, FORMER, CREATOR],
+    ])
+  })
+
+  it('falls back to "the Editorial Board" when the creator is null or has left the directory', async () => {
+    mockDetail({
+      task: {
+        ...TASK_ROW,
+        created_by: "00000000-0000-4000-8000-0000000000ee",
+      },
+    })
+    await expect(getTaskDetail(TASK_ID)).resolves.toMatchObject({
+      assignerName: "the Editorial Board",
+    })
   })
 
   it('names a revision note\'s author who left the directory "Former member"', async () => {
@@ -686,6 +721,7 @@ describe("getWhatsMine", () => {
   const TASKS = [
     {
       id: T1,
+      created_by: OTHER,
       title: "Late task",
       due_at: "2026-12-01T00:00:00+00:00",
       column: "to_do",
@@ -695,6 +731,7 @@ describe("getWhatsMine", () => {
     },
     {
       id: T2,
+      created_by: null,
       title: "Early task",
       due_at: "2026-10-01T00:00:00+00:00",
       column: "doing",
@@ -705,6 +742,7 @@ describe("getWhatsMine", () => {
     },
     {
       id: T3,
+      created_by: ME,
       title: "Middle task",
       due_at: "2026-11-01T00:00:00+00:00",
       column: "for_review",
@@ -838,7 +876,7 @@ describe("getWhatsMine", () => {
     const tasks = calls.find((c) => c.table === "tasks")!
     expect(tasks.calls).toContainEqual([
       "select",
-      "id, title, due_at, column, revision_note_at, owning_section_id, owning_desk_id, sections(name), desks(name)",
+      "id, title, due_at, column, revision_note_at, created_by, owning_section_id, owning_desk_id, sections(name), desks(name)",
     ])
     expect(tasks.calls).toContainEqual(["in", "id", [T1, T2, T3]])
     const slots = calls.find((c) => c.table === "task_assignments")!
@@ -869,6 +907,28 @@ describe("getWhatsMine", () => {
       "Writer",
       "Layout Artist",
       "Cartoonist",
+    ])
+  })
+
+  it("names each Waiting item's task creator from member_directory, or the Editorial Board when there is none", async () => {
+    mockWhatsMine({
+      directory: [
+        { id: ME, name: "Sam Layout" },
+        { id: OTHER, name: "Olive Writer" },
+      ],
+      tasks: TASKS.map((task) =>
+        task.id === T3
+          ? { ...task, created_by: "00000000-0000-4000-8000-0000000000ee" }
+          : task
+      ),
+    })
+
+    const { waiting } = await getWhatsMine()
+
+    expect(waiting.map((item) => [item.task.id, item.assignerName])).toEqual([
+      [T3, "the Editorial Board"],
+      [T1, "Olive Writer"],
+      [T1, "Olive Writer"],
     ])
   })
 

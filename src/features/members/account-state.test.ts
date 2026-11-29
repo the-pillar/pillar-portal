@@ -31,7 +31,7 @@ describe("ACCOUNT_STATE_COPY", () => {
     expect(ACCOUNT_STATE_COPY).toEqual({
       pending: {
         title: "Awaiting approval",
-        text: "You're signed in — a Board member will approve you shortly. Tell your editor or head you've joined.",
+        text: "You're signed in — a Board member will approve you shortly. Tell your editor or head you've joined. Once you're approved, this page opens your tasks by itself — or tap your task link again.",
       },
       declined: {
         title: "Access declined",

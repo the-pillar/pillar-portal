@@ -3,13 +3,21 @@ import "server-only"
 import { PRODUCTION_ROLE_LABELS } from "@/features/members"
 import { createClient } from "@/lib/supabase/server"
 
-import { byDueThenId, nameMap, toTaskCard, type TaskCardData } from "./shared"
+import {
+  ASSIGNER_FALLBACK,
+  byDueThenId,
+  nameMap,
+  toTaskCard,
+  type TaskCardData,
+} from "./shared"
 
 export type WaitingSlot = {
   slotId: string
   roleLabel: string
   /** From task_capabilities' respondable_slot_ids, and nothing else. */
   respondable: boolean
+  /** The task's creator's name, or "the Editorial Board"; names who reassigns. */
+  assignerName: string
   task: TaskCardData
 }
 
@@ -47,7 +55,7 @@ export async function getWhatsMine(): Promise<WhatsMine> {
     supabase
       .from("tasks")
       .select(
-        "id, title, due_at, column, revision_note_at, owning_section_id, owning_desk_id, sections(name), desks(name)"
+        "id, title, due_at, column, revision_note_at, created_by, owning_section_id, owning_desk_id, sections(name), desks(name)"
       )
       .in("id", taskIds),
     supabase
@@ -76,7 +84,14 @@ export async function getWhatsMine(): Promise<WhatsMine> {
   }
 
   const allSlots = slotsResult.data ?? []
-  const memberIds = [...new Set(allSlots.map((slot) => slot.member_id))]
+  const memberIds = [
+    ...new Set([
+      ...allSlots.map((slot) => slot.member_id),
+      ...(tasksResult.data ?? []).flatMap((task) =>
+        task.created_by !== null ? [task.created_by] : []
+      ),
+    ]),
+  ]
   const membersResult = await supabase
     .from("member_directory")
     .select("id, name")
@@ -102,7 +117,13 @@ export async function getWhatsMine(): Promise<WhatsMine> {
 
   const now = new Date()
   const cards = new Map<string, TaskCardData>()
+  const assignerByTask = new Map<string, string>()
   for (const task of tasksResult.data ?? []) {
+    assignerByTask.set(
+      task.id,
+      (task.created_by !== null ? nameById.get(task.created_by) : undefined) ??
+        ASSIGNER_FALLBACK
+    )
     cards.set(
       task.id,
       toTaskCard(task, slotsByTask.get(task.id) ?? [], nameById, now)
@@ -120,6 +141,7 @@ export async function getWhatsMine(): Promise<WhatsMine> {
       slotId: slot.id,
       roleLabel: PRODUCTION_ROLE_LABELS[slot.role],
       respondable: respondable.has(slot.id),
+      assignerName: assignerByTask.get(task.id) ?? ASSIGNER_FALLBACK,
       task,
     })
   }

@@ -35,12 +35,17 @@ type DialogKind = "look-alike" | "decline"
 
 /**
  * One member awaiting approval on /admin/members (Story 2.2): their name,
- * email and first sign-in, **Pick positions** and **Decline**.
+ * email and first sign-in, **Pick positions to approve** and **Decline**.
  *
- * Pick positions reveals the offered positions, one fieldset per group. One
- * checked position is primary by itself; with two or more, a "Primary
- * position" select lists the checked ones, and **Approve** stays disabled
- * until one of them is chosen (again if the chosen one is unchecked). When the
+ * Pick positions to approve reveals the offered positions, one fieldset per
+ * group. One checked position is primary by itself; with two or more, a
+ * "Primary position" select lists the checked ones, and **Approve** stays
+ * unavailable until one of them is chosen (again if the chosen one is
+ * unchecked).
+ * Until then Approve is `aria-disabled`, not `disabled`, so it stays
+ * focusable and says why ("Pick a position and mark one primary to
+ * approve."); pressing it focuses the Primary position select, or the first
+ * position checkbox when fewer than two are checked. When the
  * member may be a second account of an active one (`lookAlikeName`, matched
  * on the server), Approve asks first; Decline always does. Both confirmations
  * are one AlertDialog.
@@ -77,6 +82,7 @@ export function PendingMemberCard({
   const declineRef = useRef<HTMLButtonElement>(null)
   const id = useId()
   const pickerId = `${id}-picker`
+  const approveHintId = `${id}-approve-hint`
 
   // However the card goes away (approved, declined, or gone in a re-read
   // after a refusal), focus inside it, or in one of its popups (the
@@ -109,7 +115,18 @@ export function PendingMemberCard({
   }
 
   function requestApprove() {
-    if (isPending || primary === null) return
+    if (isPending) return
+    if (primary === null) {
+      // Approve says why it can't act: focus goes to what is missing.
+      const target =
+        checkedPositions.length >= 2
+          ? `${id}-primary`
+          : positionGroups[0]?.positions[0]
+            ? `${id}-${positionGroups[0].positions[0].id}`
+            : null
+      if (target !== null) document.getElementById(target)?.focus()
+      return
+    }
     if (member.lookAlikeName !== null) {
       openDialog("look-alike")
       return
@@ -182,7 +199,8 @@ export function PendingMemberCard({
           aria-disabled={pending}
           onClick={togglePicker}
         >
-          Pick positions<span className="sr-only">, {member.name}</span>
+          Pick positions to approve
+          <span className="sr-only">, {member.name}</span>
         </Button>
         <Button
           ref={declineRef}
@@ -210,12 +228,20 @@ export function PendingMemberCard({
             ref={approveRef}
             type="button"
             className={cn("min-h-11 self-start", PENDING_STYLE)}
-            disabled={primary === null}
-            aria-disabled={pending}
+            aria-disabled={pending ?? (primary === null || undefined)}
+            aria-describedby={primary === null ? approveHintId : undefined}
             onClick={requestApprove}
           >
             Approve<span className="sr-only">, {member.name}</span>
           </Button>
+          {primary === null && (
+            <p
+              id={approveHintId}
+              className="-mt-2 text-sm text-muted-foreground"
+            >
+              Pick a position and mark one primary to approve.
+            </p>
+          )}
         </div>
       )}
 

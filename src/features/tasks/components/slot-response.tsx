@@ -10,19 +10,14 @@ import { cn } from "@/lib/utils"
 import { respondToSlotAction } from "../actions"
 import { taskErrorMessage } from "../errors"
 import type { TaskColumn } from "../status"
-import { HandBackForm } from "./hand-back-form"
+import { handedBackCopy, HandBackForm } from "./hand-back-form"
 import { useTaskMove } from "./task-move"
 import { useHandBackPanel } from "./use-hand-back-panel"
-
-const SUCCESS_COPY = {
-  on_it: "You're on it.",
-  needs_reassignment: "Handed back — your head will reassign it.",
-} as const
 
 // An I'm on it on a To Do task also moves it to Doing, in the same command.
 const MOVED_TO_DOING_COPY = "You're on it. Moved to Doing."
 
-type Response = keyof typeof SUCCESS_COPY
+type Response = "on_it" | "needs_reassignment"
 
 /**
  * I'm on it / Can't take this, for one slot the viewer may answer (the page
@@ -45,12 +40,15 @@ export function SlotResponse({
   slotLabel,
   rowId,
   taskColumn,
+  assignerName,
   className,
 }: {
   slotId: string
   slotLabel: string
   rowId: string
   taskColumn: TaskColumn
+  /** Who created the task, named in the hand-back copy. */
+  assignerName: string
   /** Overrides the root's `mt-3`, where a container supplies the spacing. */
   className?: string
 }) {
@@ -94,7 +92,9 @@ export function SlotResponse({
           toast.success(
             response === "on_it" && taskColumn === "to_do"
               ? MOVED_TO_DOING_COPY
-              : SUCCESS_COPY[response]
+              : response === "on_it"
+                ? "You're on it."
+                : handedBackCopy(assignerName)
           )
         },
       }
@@ -134,6 +134,7 @@ export function SlotResponse({
           onReasonChange={setReason}
           onSubmit={() => respond("needs_reassignment")}
           onCancel={cancel}
+          assignerName={assignerName}
           pending={isPending}
           reasonRef={reasonRef}
         />

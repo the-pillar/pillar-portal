@@ -11,7 +11,7 @@ const LEAVE_MS = 250
 
 /**
  * The staff first-run card on What's mine (EXPERIENCE.md › Staff first-run
- * card): "Welcome to the portal." with three numbered tips. It records
+ * card): "Welcome to the portal." with four numbered tips. It records
  * `first_run_shown` whenever it renders unshown, and `first_run_closed`
  * on its close button, whose focus then moves to the next heading. A staff
  * member who answers a slot has it closed by the server, so after
@@ -84,10 +84,14 @@ export function FirstRunCard({
           <strong>Can&apos;t take this</strong>.
         </li>
         <li className="first-run-item" style={{ animationDelay: "50ms" }}>
-          <strong>Board</strong> shows everyone&apos;s work; your cards say
-          Yours.
+          When your work is ready, add its link and tap{" "}
+          <strong>Send for review</strong>.
         </li>
         <li className="first-run-item" style={{ animationDelay: "100ms" }}>
+          Can&apos;t finish? <strong>Hand back</strong> lets the editor who
+          assigned it find someone else.
+        </li>
+        <li className="first-run-item" style={{ animationDelay: "150ms" }}>
           <strong>Add to Google Calendar</strong> keeps deadlines on your phone.
         </li>
       </ol>

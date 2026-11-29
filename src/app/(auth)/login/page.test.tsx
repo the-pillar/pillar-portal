@@ -86,7 +86,10 @@ vi.mock("@/lib/env.server", () => ({
 vi.mock("next/headers", () => ({
   headers: async () => new Headers({ "user-agent": request.userAgent }),
 }))
-vi.mock("next/navigation", () => ({ redirect }))
+vi.mock("next/navigation", () => ({
+  redirect,
+  useRouter: () => ({ refresh: vi.fn() }),
+}))
 
 import LoginPage, { generateMetadata } from "./page"
 
@@ -368,7 +371,7 @@ describe("LoginPage, a member who isn't active", () => {
     [
       "pending",
       "Awaiting approval",
-      "You're signed in — a Board member will approve you shortly. Tell your editor or head you've joined.",
+      "You're signed in — a Board member will approve you shortly. Tell your editor or head you've joined. Once you're approved, this page opens your tasks by itself — or tap your task link again.",
     ],
     [
       "declined",

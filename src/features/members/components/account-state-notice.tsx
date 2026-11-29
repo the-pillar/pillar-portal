@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils"
 
 import { ACCOUNT_STATE_COPY, type InactiveMemberState } from "../account-state"
 import { signOutAction } from "../actions"
+import { AwaitingApprovalRecheck } from "./awaiting-approval-recheck"
 
 const DOT_FAMILY: Record<InactiveMemberState, "progress" | "attention"> = {
   pending: "progress",
@@ -20,7 +21,9 @@ const DOT_COLOR = {
  * state's title and text, and Sign out, which on Access declined is how they
  * try another account. `next` (already checked by `safeReturnPath`) rides
  * along, so signing out comes back to /login with it, and the other account
- * still lands on the link they opened.
+ * still lands on the link they opened. Awaiting approval also re-checks when
+ * the page comes back into view, so an approved member is sent on by the
+ * login page's own redirect.
  */
 export function AccountStateNotice({
   state,
@@ -46,6 +49,7 @@ export function AccountStateNotice({
       </span>
       <h1 className="font-heading text-heading text-navy">{copy.title}</h1>
       <p className="mt-2">{copy.text}</p>
+      {state === "pending" && <AwaitingApprovalRecheck />}
       <form action={signOutAction} className="mt-4">
         <input type="hidden" name="next" value={next} />
         <Button

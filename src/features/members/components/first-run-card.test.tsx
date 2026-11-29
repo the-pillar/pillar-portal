@@ -39,7 +39,7 @@ function renderCard(
 }
 
 describe("FirstRunCard", () => {
-  it("shows the welcome and the three tips", () => {
+  it("shows the welcome and the four tips", () => {
     renderCard(true)
 
     expect(
@@ -48,7 +48,8 @@ describe("FirstRunCard", () => {
     const tips = screen.getAllByRole("listitem")
     expect(tips.map((tip) => tip.textContent)).toEqual([
       "When you're assigned, tap I'm on it or Can't take this.",
-      "Board shows everyone's work; your cards say Yours.",
+      "When your work is ready, add its link and tap Send for review.",
+      "Can't finish? Hand back lets the editor who assigned it find someone else.",
       "Add to Google Calendar keeps deadlines on your phone.",
     ])
     expect(

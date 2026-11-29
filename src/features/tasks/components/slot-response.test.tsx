@@ -73,6 +73,7 @@ function SlotRow({
             slotId={SLOT_ID}
             slotLabel="Layout Artist"
             rowId={ROW_ID}
+            assignerName="Sam Editor"
             taskColumn={taskColumn}
           />
         )}
@@ -281,12 +282,12 @@ describe("SlotResponse", () => {
     expect(cantTake()).toHaveAttribute("aria-expanded", "true")
     expect(
       screen.getByText(
-        "Can't take this? Hand it back — your head will reassign it."
+        "Can't take this? Hand it back — Sam Editor will reassign it."
       )
     ).toBeInTheDocument()
     expect(reasonInput()).toHaveAttribute("maxLength", "280")
     expect(reasonInput()).toHaveAccessibleDescription(
-      "Only you and the task's approver see this."
+      "Only you and the editors in charge of this task see it."
     )
     await waitFor(() => expect(reasonInput()).toHaveFocus())
     expect(reasonInput().closest("form")).not.toBeNull()
@@ -329,7 +330,7 @@ describe("SlotResponse", () => {
     })
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledExactlyOnceWith(
-        "Handed back — your head will reassign it."
+        "Handed back — Sam Editor will reassign it."
       )
     )
     expect(row()).toHaveFocus()

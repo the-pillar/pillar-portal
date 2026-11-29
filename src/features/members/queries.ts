@@ -351,6 +351,21 @@ export type MyOnboarding = {
 }
 
 /**
+ * Whether the staff first-run card is still open: the caller has an
+ * onboarding row that isn't the tour and checklist, and hasn't closed the
+ * card. What's mine and Task detail's hint share this one test.
+ */
+export function isFirstRunOpen(
+  onboarding: MyOnboarding | null
+): onboarding is MyOnboarding {
+  return (
+    onboarding !== null &&
+    !onboarding.tourAndChecklist &&
+    !onboarding.firstRunClosed
+  )
+}
+
+/**
  * Which onboarding applies to the caller and what they have seen, from
  * `my_onboarding()` alone: no role check decides it. Null when there is no
  * row (the caller isn't active) and on a read error, which is recorded after
