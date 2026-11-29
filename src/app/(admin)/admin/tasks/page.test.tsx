@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest"
 
-import { cleanup, render } from "@testing-library/react"
+import { cleanup, render, screen } from "@testing-library/react"
 import axe from "axe-core"
 import type { ReactElement } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -52,6 +52,16 @@ vi.mock("@/features/tasks", () => ({
 }))
 vi.mock("../../require-admin", () => ({ requireAdmin }))
 vi.mock("@/features/members", () => ({ recordCopiedTaskAction }))
+// The real queues (the empty-state test) reach these through their children.
+vi.mock("@/lib/env.client", () => ({
+  clientEnv: { NEXT_PUBLIC_SITE_URL: "https://pillar.example" },
+}))
+vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }))
+vi.mock("@/lib/record-error-event", () => ({ recordErrorEvent: vi.fn() }))
+vi.mock("@/features/tasks/actions", () => ({}))
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
+}))
 
 import AdminTasksPage, { metadata } from "./page"
 
@@ -175,6 +185,29 @@ describe("AdminTasksPage", () => {
       rules: { "color-contrast": { enabled: false } },
     })
     expect(results.violations).toEqual([])
+  })
+
+  it("shows both queues' empty lines when nothing is handed back or waiting", async () => {
+    mockReads({ handedBack: [], queue: [] })
+    // The real components, over the page's own props.
+    const handedBackQueue = await vi.importActual<
+      typeof import("@/features/tasks/components/handed-back-queue")
+    >("@/features/tasks/components/handed-back-queue")
+    const reviewQueue = await vi.importActual<
+      typeof import("@/features/tasks/components/review-queue")
+    >("@/features/tasks/components/review-queue")
+    HandedBackQueue.mockImplementation(handedBackQueue.HandedBackQueue as never)
+    ReviewQueue.mockImplementation(reviewQueue.ReviewQueue as never)
+
+    try {
+      render((await AdminTasksPage()) as ReactElement)
+
+      expect(screen.getByText("Nobody has handed anything back.")).toBeVisible()
+      expect(screen.getByText("Nothing waiting for review.")).toBeVisible()
+    } finally {
+      HandedBackQueue.mockImplementation(() => null)
+      ReviewQueue.mockImplementation(() => null)
+    }
   })
 
   it("offers no New task button without can_create_task", async () => {

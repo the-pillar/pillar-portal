@@ -147,6 +147,25 @@ describe.each(["header", "bar"] as const)("DashboardTabs (%s)", (variant) => {
     }
   })
 
+  it("adds Tasks, linking to /admin/tasks and never current, only with showTasks", () => {
+    usePathname.mockReturnValue("/admin/tasks")
+    const { unmount } = renderTabs()
+    expect(screen.queryByRole("link", { name: "Tasks" })).toBeNull()
+    unmount()
+
+    render(<DashboardTabs variant={variant} showTasks />)
+    expect(
+      [
+        ...screen
+          .getByRole("navigation", { name: "Views" })
+          .querySelectorAll("a"),
+      ].map((link) => link.textContent)
+    ).toEqual(["What's mine", "Board", "Planner", "Tasks"])
+    const tasks = screen.getByRole("link", { name: "Tasks" })
+    expect(tasks).toHaveAttribute("href", "/admin/tasks")
+    expect(tasks).not.toHaveAttribute("aria-current")
+  })
+
   it("has no axe violations", async () => {
     usePathname.mockReturnValue("/dashboard")
     const { container } = renderTabs()
@@ -189,6 +208,20 @@ describe("DashboardTabs bar variant", () => {
       "tabbar-fixed:bottom-0"
     )
     expect(nav.className).toContain("pb-[env(safe-area-inset-bottom)]")
+  })
+
+  it("has four equal columns with Tasks, three without", () => {
+    usePathname.mockReturnValue("/dashboard")
+    const { unmount } = render(<DashboardTabs variant="bar" showTasks />)
+    expect(screen.getByRole("navigation", { name: "Views" })).toHaveClass(
+      "grid-cols-4"
+    )
+    unmount()
+
+    render(<DashboardTabs variant="bar" />)
+    const nav = screen.getByRole("navigation", { name: "Views" })
+    expect(nav).toHaveClass("grid-cols-3")
+    expect(nav).not.toHaveClass("grid-cols-4")
   })
 
   it("puts each icon over its label, the current one white on a navy 56×32 pill", () => {

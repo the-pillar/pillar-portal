@@ -173,8 +173,8 @@ const reassign = (role: string, title: string) =>
   })
 
 describe("HandedBackQueue", () => {
-  it("renders nothing for an empty queue", () => {
-    const { container } = render(
+  it("keeps its heading, without a count, over 'Nobody has handed anything back.' for an empty queue", () => {
+    render(
       <HandedBackQueue
         slots={[]}
         options={null}
@@ -182,7 +182,17 @@ describe("HandedBackQueue", () => {
       />
     )
 
-    expect(container).toBeEmptyDOMElement()
+    const section = screen.getByRole("region", { name: "Needs reassignment" })
+    expect(
+      within(section).getByRole("heading", {
+        level: 2,
+        name: "Needs reassignment",
+      })
+    ).toBeInTheDocument()
+    expect(
+      within(section).getByText("Nobody has handed anything back.")
+    ).toBeInTheDocument()
+    expect(within(section).queryByRole("list")).toBeNull()
   })
 
   it("shows a section headed 'Needs reassignment (n)', n counting slots, one card per slot in the order given", () => {
@@ -413,7 +423,7 @@ describe("HandedBackQueue", () => {
     expect(heading()).toHaveFocus()
   })
 
-  it("leaves the section out once the last row leaves, with focus on the h1", async () => {
+  it("leaves the empty line once the last row leaves, with focus on the h1", async () => {
     const user = userEvent.setup()
     reassignSlotAction.mockResolvedValue({
       ok: true,
@@ -437,7 +447,9 @@ describe("HandedBackQueue", () => {
     )
 
     rerender(<Page slots={[]} options={null} />)
-    expect(screen.queryByRole("region")).toBeNull()
+    expect(
+      screen.getByText("Nobody has handed anything back.")
+    ).toBeInTheDocument()
     expect(heading()).toHaveFocus()
   })
 

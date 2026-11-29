@@ -59,7 +59,7 @@ vi.mock("@/features/members", () => ({
   safeReturnPath,
 }))
 
-import TaskPage, { metadata } from "./page"
+import TaskPage, { generateMetadata } from "./page"
 
 const TASK_ID = "00000000-0000-4000-8000-000000000021"
 
@@ -85,8 +85,27 @@ async function renderPage(
 }
 
 describe("TaskPage", () => {
-  it("is titled Task", () => {
-    expect(metadata.title).toBe("Task")
+  it("is titled with the task's title", async () => {
+    getTaskDetail.mockResolvedValue({ id: TASK_ID, title: "Layout proof" })
+
+    expect(
+      await generateMetadata({
+        params: Promise.resolve({ id: TASK_ID }),
+        searchParams: Promise.resolve({}),
+      } as never)
+    ).toEqual({ title: "Layout proof" })
+    expect(getTaskDetail).toHaveBeenCalledWith(TASK_ID)
+  })
+
+  it("is titled Task when the id reads no task", async () => {
+    getTaskDetail.mockResolvedValue(null)
+
+    expect(
+      await generateMetadata({
+        params: Promise.resolve({ id: "nope" }),
+        searchParams: Promise.resolve({}),
+      } as never)
+    ).toEqual({ title: "Task" })
   })
 
   it("runs the shared state check first and reads no task when it redirects", async () => {

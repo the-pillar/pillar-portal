@@ -1,14 +1,26 @@
 import "server-only"
 
-import { getCurrentMember } from "@/features/members"
+import { getCurrentMember, PRODUCTION_ROLE_LABELS } from "@/features/members"
+import type { ProductionRole } from "@/features/members"
 import { createClient } from "@/lib/supabase/server"
 
+import { getDeliverableLinks } from "./deliverable-links"
 import {
   nameMap,
   taskCardsQuery,
   toTaskCard,
   type TaskCardData,
 } from "./shared"
+
+/** A queue row: the card, and the deliverable links its slots' holders handed in. */
+export type ReviewQueueTask = TaskCardData & {
+  /** One block per role with links, in the order of each role's first link. */
+  deliverables: {
+    role: ProductionRole
+    roleLabel: string
+    links: { id: string; url: string }[]
+  }[]
+}
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>
 
@@ -49,22 +61,24 @@ async function reviewableTasks(supabase: ServerClient, where: string) {
 
 /**
  * The tasks waiting for the viewer's review, as cards, soonest due first,
- * with the slot members' names from member_directory (never `members`). With
+ * with the slot members' names from member_directory (never `members`) and
+ * each role's deliverable links. With
  * none reviewable it stops there. The whole directory is read rather than an
  * `.in()` of slot members, as getBoard does: a top editor's For Review
  * backlog could gather enough slot members to push those ids past a URL's
  * limit, while the directory holds only active members. Throws on any query
  * error.
  */
-export async function getReviewQueue(): Promise<TaskCardData[]> {
+export async function getReviewQueue(): Promise<ReviewQueueTask[]> {
   const supabase = await createClient()
 
   const tasks = await reviewableTasks(supabase, "getReviewQueue")
   if (tasks.length === 0) return []
 
-  const membersResult = await supabase
-    .from("member_directory")
-    .select("id, name")
+  const [membersResult, links] = await Promise.all([
+    supabase.from("member_directory").select("id, name"),
+    getDeliverableLinks(tasks.map((task) => task.id)),
+  ])
   if (membersResult.error) {
     throw new Error("getReviewQueue: reading member_directory failed", {
       cause: membersResult.error,
@@ -73,9 +87,24 @@ export async function getReviewQueue(): Promise<TaskCardData[]> {
 
   const nameById = nameMap(membersResult.data ?? [])
   const now = new Date()
-  return tasks.map((task) =>
-    toTaskCard(task, task.task_assignments, nameById, now)
-  )
+  return tasks.map((task) => {
+    // `links` is in seq order, so each role lands where its first link does.
+    const byRole = new Map<ProductionRole, { id: string; url: string }[]>()
+    for (const link of links) {
+      if (link.taskId !== task.id) continue
+      const group = byRole.get(link.role) ?? []
+      group.push({ id: link.id, url: link.url })
+      byRole.set(link.role, group)
+    }
+    return {
+      ...toTaskCard(task, task.task_assignments, nameById, now),
+      deliverables: [...byRole].map(([role, roleLinks]) => ({
+        role,
+        roleLabel: PRODUCTION_ROLE_LABELS[role],
+        links: roleLinks,
+      })),
+    }
+  })
 }
 
 /**

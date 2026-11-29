@@ -90,7 +90,7 @@ export function TaskCard({
   return (
     <article
       data-yours={task.yours ? "" : undefined}
-      className="relative overflow-hidden rounded-lg bg-card p-card-padding shadow-card has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring"
+      className="relative overflow-hidden rounded-lg bg-card p-card-padding shadow-card has-[[data-card-title]:focus-visible]:ring-2 has-[[data-card-title]:focus-visible]:ring-ring"
     >
       {task.yours && (
         <span
@@ -114,6 +114,7 @@ export function TaskCard({
         <Heading className="pr-11 text-card-title break-words">
           <Link
             href={taskHref(task.id, from)}
+            data-card-title=""
             className="after:absolute after:inset-0 after:rounded-lg focus-visible:outline-hidden"
             {...titleLinkProps}
           >

@@ -1,5 +1,6 @@
 import "server-only"
 
+import { type ProductionRole } from "@/features/members"
 import { createClient } from "@/lib/supabase/server"
 
 import { FORMER_MEMBER, nameMap } from "./shared"
@@ -9,6 +10,8 @@ export type DeliverableLink = {
   id: string
   slotId: string
   taskId: string
+  /** The slot's role. */
+  role: ProductionRole
   url: string
   addedBy: string
   /** From member_directory; "Former member" when they're no longer listed. */
@@ -34,7 +37,7 @@ export async function getDeliverableLinks(
   const linksResult = await supabase
     .from("task_deliverable_links")
     .select(
-      "id, slot_id, url, added_by, added_at, task_assignments!inner(task_id)"
+      "id, slot_id, url, added_by, added_at, task_assignments!inner(task_id, role)"
     )
     .in("task_assignments.task_id", taskIds)
     .order("seq")
@@ -62,6 +65,7 @@ export async function getDeliverableLinks(
     id: link.id,
     slotId: link.slot_id,
     taskId: link.task_assignments.task_id,
+    role: link.task_assignments.role,
     url: link.url,
     addedBy: link.added_by,
     addedByName: nameById.get(link.added_by) ?? FORMER_MEMBER,

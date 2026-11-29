@@ -5,7 +5,7 @@ import { DashboardTabs } from "./dashboard-tabs"
 
 /**
  * The member layout's chrome: the app header with the avatar menu and, from
- * `md`, the view tabs; below `md` the tabs are the bottom tab bar after the
+ * `md`, the view tabs (Tasks too, for an admin); below `md` the tabs are the bottom tab bar after the
  * page. The page sits in a single column capped at 640px (EXPERIENCE.md ›
  * Responsive).
  *
@@ -13,8 +13,9 @@ import { DashboardTabs } from "./dashboard-tabs"
  * layout can't know which view a page is, so a view that wants the width
  * renders an element with `data-wide-view`, and `<main>` widens when it
  * `:has()` one, so the cap changes with the page's own skeleton, not after it
- * loads. The header's contents stay in the 640px column on every view, so the
- * logo, tabs and avatar never move when switching tabs.
+ * loads. The header's contents stay in one column on every view (640px, or
+ * 720px for an admin, whose Tasks tab needs the room), so the logo, tabs and
+ * avatar never move when switching tabs.
  *
  * While the bar is fixed (below `md`, at least 480px tall) `<main>` keeps
  * the bar's height plus 8px of bottom padding, so nothing sits under it; the
@@ -33,28 +34,28 @@ export function MemberShell({
   onboarding?: "tour" | "tips"
   children: React.ReactNode
 }) {
+  const isAdmin = member.role === "editorial_admin"
   return (
     <>
       <AppHeader
         homeHref="/dashboard"
-        tabs={<DashboardTabs variant="header" />}
+        // An admin's fourth tab (Tasks) needs ~60px more than 640px beside
+        // the New task pill, so their header row is 720px on every view.
+        className={isAdmin ? "max-w-180" : undefined}
+        tabs={<DashboardTabs variant="header" showTasks={isAdmin} />}
         action={newTask}
         hasBottomBar
       >
         <MemberMenu
           name={member.name}
           onboarding={onboarding}
-          extraLinks={
-            member.role === "editorial_admin"
-              ? [{ label: "Admin", href: "/admin" }]
-              : []
-          }
+          extraLinks={isAdmin ? [{ label: "Admin", href: "/admin" }] : []}
         />
       </AppHeader>
       <main className="mx-auto w-full max-w-160 px-page-margin-mobile py-8 has-[[data-wide-view]]:max-w-[1440px] md:px-page-margin-desktop tabbar-fixed:pb-(--bottom-tab-bar-clear)">
         {children}
       </main>
-      <DashboardTabs variant="bar" />
+      <DashboardTabs variant="bar" showTasks={isAdmin} />
     </>
   )
 }

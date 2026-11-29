@@ -21,8 +21,9 @@ export const metadata: Metadata = {
 
 const HEADING_ID = "admin-tasks-heading"
 
-// Tasks (spec-1-5-admin-task-creation.md, spec-3-6, spec-3-8): the viewer's
-// Needs reassignment queue, then their review queue, then a New task button
+// Tasks (spec-1-5-admin-task-creation.md, spec-3-6, spec-3-8, Story 8.21): the viewer's
+// Needs reassignment queue, then their review queue (both always show their
+// heading, with an empty line when there is nothing), then a New task button
 // that opens the layout's sheet (Story 8.8). The admin check comes first, as in the layout,
 // which doesn't stop this page rendering; the commands themselves are the
 // actual authority (AD-4). Both queues and the form options are read

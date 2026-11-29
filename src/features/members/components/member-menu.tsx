@@ -41,7 +41,6 @@ export function MemberMenu({
         <button
           type="button"
           aria-label={`${name}, account`}
-          data-tour="my-dashboard"
           className={cn(
             "inline-flex size-11 shrink-0 items-center justify-center rounded-full",
             HEADER_FOCUS

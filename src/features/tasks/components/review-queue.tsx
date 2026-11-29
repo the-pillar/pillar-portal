@@ -1,49 +1,87 @@
-import type { TaskCardData } from "../queries/shared"
+import type { ReviewQueueTask } from "../queries/review-queue"
+import { LinkRow } from "./link-row"
 import { TaskCard } from "./task-card"
 import { TaskReview } from "./task-review"
 
 // This queue lives on /admin/tasks, which Task detail returns to.
 const ADMIN_TASKS_HREF = "/admin/tasks"
+const HEADING_ID = "review-queue-heading"
+
+const rowId = (taskId: string) => `review-row-${taskId}`
 
 /**
  * `/admin/tasks`' "Waiting for your review (n)": the tasks
  * `getReviewQueue()` returns (task_capabilities' can_review, AD-4), soonest
- * due first, each with **Mark done** and **Send back with note** named for
- * its task. Nothing at all when the queue is empty. A reviewed row leaves the
- * page, so focus moves to `focusTargetId` (the page's h1) instead of the row.
+ * due first. Each row is the task's card, then (when a role's holder handed
+ * links in) one block per role: its label over a link row for each link, so
+ * the approver can check the work, then **Mark done** named for its task.
+ * Send back with note stays on Task detail. With no rows the heading stays,
+ * without a count, over "Nothing waiting for review.".
+ *
+ * A reviewed row leaves the page, so focus moves to the next row, else the
+ * previous one, else this heading. Rows are focusable (`tabIndex={-1}`) for
+ * that. `focusTargetId` (the page's h1) is the last resort, for a failed
+ * Mark done whose refresh takes the whole section away.
  */
 export function ReviewQueue({
   tasks,
   focusTargetId,
 }: {
-  tasks: TaskCardData[]
+  tasks: ReviewQueueTask[]
   focusTargetId: string
 }) {
-  if (tasks.length === 0) return null
-
   return (
-    <section aria-labelledby="review-queue-heading" className="mt-6 max-w-2xl">
+    <section aria-labelledby={HEADING_ID} className="mt-6 max-w-2xl">
       <h2
-        id="review-queue-heading"
-        className="font-heading text-heading-sm text-navy"
+        id={HEADING_ID}
+        tabIndex={-1}
+        className="rounded-sm font-heading text-heading-sm text-navy outline-offset-2 focus-visible:outline-2"
       >
-        Waiting for your review ({tasks.length})
+        {tasks.length > 0
+          ? `Waiting for your review (${tasks.length})`
+          : "Waiting for your review"}
       </h2>
-      <ul className="mt-3 flex flex-col gap-3">
-        {tasks.map((task) => (
-          <li key={task.id}>
-            <TaskCard task={task} from={ADMIN_TASKS_HREF}>
-              <TaskReview
-                taskId={task.id}
-                canReview
-                canReopen={false}
-                taskTitle={task.title}
-                focusTargetId={focusTargetId}
-              />
-            </TaskCard>
-          </li>
-        ))}
-      </ul>
+      {tasks.length === 0 ? (
+        <p className="mt-3 text-muted-foreground">
+          Nothing waiting for review.
+        </p>
+      ) : (
+        <ul className="mt-3 flex flex-col gap-3">
+          {tasks.map((task, index) => {
+            const neighbour = tasks[index + 1] ?? tasks[index - 1]
+            return (
+              <li
+                key={task.id}
+                id={rowId(task.id)}
+                tabIndex={-1}
+                className="rounded-lg outline-offset-2 focus-visible:outline-2"
+              >
+                <TaskCard task={task} from={ADMIN_TASKS_HREF}>
+                  {task.deliverables.map((block) => (
+                    <div key={block.role} className="mt-3">
+                      <h4 className="text-sm font-semibold">
+                        {block.roleLabel}
+                      </h4>
+                      {block.links.map((link) => (
+                        <LinkRow key={link.id} url={link.url} />
+                      ))}
+                    </div>
+                  ))}
+                  <TaskReview
+                    taskId={task.id}
+                    canReview
+                    canReopen={false}
+                    canSendBack={false}
+                    taskTitle={task.title}
+                    focusTargetId={neighbour ? rowId(neighbour.id) : HEADING_ID}
+                    focusFallbackId={HEADING_ID}
+                  />
+                </TaskCard>
+              </li>
+            )
+          })}
+        </ul>
+      )}
     </section>
   )
 }

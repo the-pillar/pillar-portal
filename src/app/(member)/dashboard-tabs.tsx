@@ -1,6 +1,6 @@
 "use client"
 
-import { CalendarDays, Inbox, SquareKanban } from "lucide-react"
+import { CalendarDays, Inbox, ListChecks, SquareKanban } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useSearchParams } from "next/navigation"
 
@@ -9,12 +9,12 @@ import { cn } from "@/lib/utils"
 
 import { parseDashboardView, type DashboardView } from "./dashboard-views"
 
-// What's mine · Board · Planner. Imports nothing from @/features, so the
+// What's mine · Board · Planner, then Tasks for admins. Imports nothing from @/features, so the
 // header stays light.
 const TABS: {
   label: string
   href: string
-  view: DashboardView
+  view: DashboardView | "tasks"
   icon: typeof Inbox
 }[] = [
   { label: "What's mine", href: "/dashboard", view: "whats-mine", icon: Inbox },
@@ -30,6 +30,8 @@ const TABS: {
     view: "planner",
     icon: CalendarDays,
   },
+  // Admin Tasks (Story 8.21): another area, so never the current view.
+  { label: "Tasks", href: "/admin/tasks", view: "tasks", icon: ListChecks },
 ]
 
 /**
@@ -38,11 +40,14 @@ const TABS: {
  *
  * - `header`, from `md`: in the header's row, idle tabs in
  *   `tab-idle-on-navy`, the current one a white pill with navy text.
- * - `bar`, below `md`: the bottom tab bar, three equal tabs, each an icon
+ * - `bar`, below `md`: the bottom tab bar, three equal tabs (four with Tasks), each an icon
  *   over a label that may wrap to two lines. The current tab's icon is white
  *   on a 56×32 navy pill and its label navy and bold. It is fixed with the
  *   home-indicator inset, and flows at the end of the page below 480px of
  *   viewport height.
+ *
+ * `showTasks` adds Tasks (`/admin/tasks`) after Planner, for admins; it is
+ * never current, since `/admin/tasks` has its own admin tabs.
  *
  * Each places itself with CSS, so the server renders both and the layout is
  * right before any script. A client component only for `usePathname` and
@@ -50,7 +55,13 @@ const TABS: {
  * showing, read as the page reads it (a repeated `view` is What's mine); on a
  * task's page no tab is current.
  */
-export function DashboardTabs({ variant }: { variant: "header" | "bar" }) {
+export function DashboardTabs({
+  variant,
+  showTasks = false,
+}: {
+  variant: "header" | "bar"
+  showTasks?: boolean
+}) {
   const pathname = usePathname()
   const views = useSearchParams().getAll("view")
   const view = parseDashboardView(views.length === 1 ? views[0] : views)
@@ -62,11 +73,14 @@ export function DashboardTabs({ variant }: { variant: "header" | "bar" }) {
       data-bottom-tab-bar={isBar ? "" : undefined}
       className={
         isBar
-          ? "z-30 grid grid-cols-3 border-t border-border bg-white pb-[env(safe-area-inset-bottom)] md:hidden tabbar-fixed:fixed tabbar-fixed:inset-x-0 tabbar-fixed:bottom-0"
+          ? cn(
+              showTasks ? "grid-cols-4" : "grid-cols-3",
+              "z-30 grid border-t border-border bg-white pb-[env(safe-area-inset-bottom)] md:hidden tabbar-fixed:fixed tabbar-fixed:inset-x-0 tabbar-fixed:bottom-0"
+            )
           : "flex gap-1"
       }
     >
-      {TABS.map((tab) => {
+      {TABS.filter((tab) => showTasks || tab.view !== "tasks").map((tab) => {
         const current = pathname === "/dashboard" && view === tab.view
         return (
           <Link
