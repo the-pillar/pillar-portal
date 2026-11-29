@@ -198,8 +198,18 @@ describe("TaskDetailView", () => {
     render(<TaskDetailView task={TASK} />)
     await user.click(screen.getByRole("button", { name: "Copy for Messenger" }))
     expect(writeText).toHaveBeenCalledWith(
-      `📌 Lay out the spread — Layout Artist / Cartoonist / Writer · due Sat, Oct 31, 11:30 PM\nhttps://pillar.example/dashboard/tasks/${TASK.id}\n\nReference\n• example.com: https://example.com/brief`
+      `📌 Lay out the spread — Layout Artist: Staff Layout Artist / Cartoonist: Staff Layout Artist / Writer: needs someone · due Sat, Oct 31, 11:30 PM\nhttps://pillar.example/dashboard/tasks/${TASK.id}\n\nReference\n• example.com: https://example.com/brief`
     )
+  })
+
+  it("has no axe violations in the Copy for Messenger and Share pair", async () => {
+    vi.stubGlobal("navigator", {
+      share: vi.fn(),
+      clipboard: { writeText: vi.fn() },
+    })
+    const { container } = render(<TaskDetailView task={TASK} />)
+    await screen.findByRole("button", { name: "Share" })
+    expect(await axeViolations(container)).toEqual([])
   })
 
   it("calls onCopied after a Copy for Messenger that worked, and not for one that failed", async () => {
@@ -882,7 +892,7 @@ describe("TaskDetailView", () => {
     )
   })
 
-  it("reassigns a slot end to end: its member marked current in the picker, the toast's Copy for Messenger for that slot's role, and focus kept on its row when Reassign goes", async () => {
+  it("reassigns a slot end to end: its member marked current in the picker, the toast's Copy for Messenger for the whole task with that slot reassigned, and focus kept on its row when Reassign goes", async () => {
     const user = userEvent.setup()
     reassignSlotAction.mockResolvedValue({
       ok: true,
@@ -923,10 +933,10 @@ describe("TaskDetailView", () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     vi.stubGlobal("navigator", { clipboard: { writeText } })
     await toastSuccess.mock.calls[0][1].action.onClick()
-    // The task's title, the reassigned slot's role only, the due date in
+    // The task's title, every slot as it now stands, the due date in
     // PHT, the task's own link, and its saved reference links.
     expect(writeText).toHaveBeenCalledExactlyOnceWith(
-      `📌 Lay out the spread — Layout Artist · due Sat, Oct 31, 11:30 PM\nhttps://pillar.example/dashboard/tasks/${TASK.id}\n\nReference\n• example.com: https://example.com/brief`
+      `📌 Lay out the spread — Layout Artist: Staff Writer / Cartoonist: Staff Layout Artist / Writer: needs someone · due Sat, Oct 31, 11:30 PM\nhttps://pillar.example/dashboard/tasks/${TASK.id}\n\nReference\n• example.com: https://example.com/brief`
     )
 
     await waitFor(() => expect(layoutReassign()).toHaveFocus())
@@ -1036,7 +1046,7 @@ describe("TaskDetailView", () => {
       )
 
       expect(writeText).toHaveBeenCalledWith(
-        `📌 Lay out the spread — Layout Artist / Cartoonist / Writer · due Sat, Oct 31, 11:30 PM\nhttps://pillar.example/dashboard/tasks/${TASK.id}\n\nReference\n• example.com: https://example.com/brief\n\nLayout Artist\n• Canva: https://www.canva.com/design/DAF1/edit\n\nWriter\n• Google Docs: https://docs.google.com/document/d/1Mn/edit`
+        `📌 Lay out the spread — Layout Artist: Staff Layout Artist / Cartoonist: Staff Layout Artist / Writer: needs someone · due Sat, Oct 31, 11:30 PM\nhttps://pillar.example/dashboard/tasks/${TASK.id}\n\nReference\n• example.com: https://example.com/brief\n\nLayout Artist\n• Canva: https://www.canva.com/design/DAF1/edit\n\nWriter\n• Google Docs: https://docs.google.com/document/d/1Mn/edit`
       )
     })
 
@@ -1067,7 +1077,7 @@ describe("TaskDetailView", () => {
       vi.stubGlobal("navigator", { clipboard: { writeText } })
       await toastSuccess.mock.calls[0][1].action.onClick()
       expect(writeText).toHaveBeenCalledExactlyOnceWith(
-        `📌 Lay out the spread — Cartoonist · due Sat, Oct 31, 11:30 PM\nhttps://pillar.example/dashboard/tasks/${TASK.id}\n\nReference\n• example.com: https://example.com/brief\n\nLayout Artist\n• Canva: https://www.canva.com/design/DAF1/edit\n\nWriter\n• Google Docs: https://docs.google.com/document/d/1Mn/edit`
+        `📌 Lay out the spread — Layout Artist: Staff Layout Artist / Cartoonist: Staff Writer / Writer: needs someone · due Sat, Oct 31, 11:30 PM\nhttps://pillar.example/dashboard/tasks/${TASK.id}\n\nReference\n• example.com: https://example.com/brief\n\nLayout Artist\n• Canva: https://www.canva.com/design/DAF1/edit\n\nWriter\n• Google Docs: https://docs.google.com/document/d/1Mn/edit`
       )
     })
 

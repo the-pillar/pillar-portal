@@ -1,15 +1,23 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
-import { MessageSquareShare } from "lucide-react"
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
+import { Check, Copy, Share } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/toast"
 
 import { copyText, MESSENGER_COPIED, MESSENGER_HINT } from "../messenger"
 
+const COPIED_FOR_MS = 2000
+
+// Whether the browser can share never changes while the page is open.
+const subscribeNever = () => () => {}
+
 /**
- * Task detail's Copy for Messenger. Where the clipboard is out of reach
- * (some in-app browsers) the message appears in a selected text box instead.
+ * Task detail's Copy for Messenger, with Share beside it where the browser
+ * has the share sheet (shown after mount, so the server and first client
+ * render agree). Where the clipboard is out of reach (some in-app browsers),
+ * or a share fails for any reason but a cancel, the message appears in a
+ * selected text box instead.
  */
 export function CopyForMessenger({
   message,
@@ -21,8 +29,19 @@ export function CopyForMessenger({
 }) {
   const [manual, setManual] = useState(false)
   const [failures, setFailures] = useState(0)
+  // False on the server and the first client render, then true where the
+  // browser has the share sheet.
+  const canShare = useSyncExternalStore(
+    subscribeNever,
+    () => typeof navigator.share === "function",
+    () => false
+  )
+  const [copied, setCopied] = useState(false)
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const button = useRef<HTMLButtonElement>(null)
   const box = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => () => clearTimeout(timer.current), [])
 
   useEffect(() => {
     if (failures === 0) return
@@ -30,31 +49,75 @@ export function CopyForMessenger({
     box.current?.select()
   }, [failures])
 
+  function showManual() {
+    setManual(true)
+    setFailures((n) => n + 1)
+  }
+
+  function done() {
+    // The box can hold focus; give it back to the button as it goes.
+    if (manual) button.current?.focus()
+    setManual(false)
+    void Promise.resolve(onCopied?.()).catch(() => undefined)
+  }
+
   async function copy() {
     if (await copyText(message)) {
-      // The box can hold focus; give it back to the button as it goes.
-      if (manual) button.current?.focus()
-      setManual(false)
+      done()
       toast.success(MESSENGER_COPIED)
-      void Promise.resolve(onCopied?.()).catch(() => undefined)
+      setCopied(true)
+      clearTimeout(timer.current)
+      timer.current = setTimeout(() => setCopied(false), COPIED_FOR_MS)
     } else {
-      setManual(true)
-      setFailures((n) => n + 1)
+      showManual()
     }
+  }
+
+  // navigator.share runs synchronously in the tap: Safari refuses it once an
+  // await has used up the user activation.
+  function share() {
+    let sharing: Promise<void>
+    try {
+      sharing = navigator.share({ text: message })
+    } catch {
+      showManual()
+      return
+    }
+    sharing.then(done, (error: unknown) => {
+      if (error instanceof DOMException && error.name === "AbortError") return
+      showManual()
+    })
   }
 
   return (
     <div className="flex flex-col gap-2">
-      <Button
-        ref={button}
-        type="button"
-        variant="outline"
-        onClick={copy}
-        className="min-h-11 px-3"
-      >
-        <MessageSquareShare aria-hidden className="size-4" />
-        Copy for Messenger
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          ref={button}
+          type="button"
+          variant="outline"
+          onClick={copy}
+          className="min-h-11 px-3"
+        >
+          {copied ? (
+            <Check aria-hidden className="size-4" />
+          ) : (
+            <Copy aria-hidden className="size-4" />
+          )}
+          {copied ? "Copied" : "Copy for Messenger"}
+        </Button>
+        {canShare && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={share}
+            className="min-h-11 px-3"
+          >
+            <Share aria-hidden className="size-4" />
+            Share
+          </Button>
+        )}
+      </div>
       {manual && (
         <div className="flex flex-col gap-1">
           <label htmlFor="messenger-message" className="sr-only">

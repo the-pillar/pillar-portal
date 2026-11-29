@@ -11,6 +11,7 @@ import {
   detectInAppBrowser,
   getCurrentMember,
   GoogleSignIn,
+  inAppHeading,
   InAppBrowserNotice,
   LOGIN_ERROR_SIGN_IN,
   LOGIN_SIGNED_OUT_IDLE,
@@ -31,11 +32,15 @@ import { createClient } from "@/lib/supabase/server"
 // so this and the page share one query.
 export async function generateMetadata(): Promise<Metadata> {
   const member = await getCurrentMember()
-  const title =
-    member && member.state !== "active"
-      ? ACCOUNT_STATE_COPY[member.state].title
-      : "Sign in"
-  return { title }
+  if (member && member.state !== "active") {
+    return { title: ACCOUNT_STATE_COPY[member.state].title }
+  }
+  // A signed-out visitor in Messenger's or Facebook's browser sees the
+  // hand-off notice, whose heading names it.
+  const inApp = member
+    ? null
+    : detectInAppBrowser((await headers()).get("user-agent"))
+  return { title: inApp ? inAppHeading(inApp) : "Sign in" }
 }
 
 // Sign-in and account states (UX-DR52, AD-7).
@@ -81,7 +86,9 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
     const inApp = detectInAppBrowser((await headers()).get("user-agent"))
     content = (
       <>
-        <h1 className="font-heading text-heading text-navy">Sign in</h1>
+        {inApp ? null : (
+          <h1 className="font-heading text-heading text-navy">Sign in</h1>
+        )}
         {inApp ? (
           <InAppBrowserNotice
             browser={inApp}

@@ -7,7 +7,12 @@ import {
 } from "@/features/members"
 import { createClient } from "@/lib/supabase/server"
 
-import { deliverablesByRole, type MessengerDeliverables } from "../messenger"
+import {
+  deliverablesByRole,
+  type MessengerDeliverables,
+  type MessengerSlot,
+} from "../messenger"
+import type { SlotState } from "../status"
 import { getDeliverableLinks } from "./deliverable-links"
 import { FORMER_MEMBER, nameMap } from "./shared"
 
@@ -30,6 +35,8 @@ export type HandedBackSlot = {
   referenceUrls: string[]
   /** The task's every deliverable link by role, for the reassign Messenger text. */
   deliverables: MessengerDeliverables[]
+  /** The task's every slot as it stands, named from member_directory (null once gone), for the reassign Messenger text. */
+  taskSlots: (MessengerSlot & { id: string })[]
   role: ProductionRole
   /** Resolved here for the same client-bundle reason as TaskFormOptions's (./task-form.ts). */
   roleLabel: string
@@ -96,25 +103,36 @@ async function reassignableHandedBack(supabase: ServerClient, where: string) {
   return tasks.filter((task) => reassignable.has(task.id))
 }
 
+type TaskSlotRow = {
+  id: string
+  role: ProductionRole
+  memberId: string
+  state: SlotState
+}
+
 /**
- * Each task's deliverable links by role. The tasks' own read embeds only the
- * handed-back slots, so the slots of the tasks that have any link are read
- * afterwards (slot order: created_at, then id); a read that finds no link
- * stops there. Throws on any query error.
+ * Each kept task's every slot and its deliverable links by role. The tasks'
+ * own read embeds only the handed-back slots, so all the slots of the kept
+ * tasks are read afterwards (slot order: created_at, then id), for the
+ * reassign Messenger text's names. Throws on any query error.
  */
-async function deliverablesOfTasks(
+async function slotsOfTasks(
   supabase: ServerClient,
   where: string,
   taskIds: string[]
-): Promise<Map<string, MessengerDeliverables[]>> {
+): Promise<
+  Map<string, { slots: TaskSlotRow[]; deliverables: MessengerDeliverables[] }>
+> {
   const links = await getDeliverableLinks(taskIds)
-  const byTask = new Map<string, MessengerDeliverables[]>()
-  if (links.length === 0) return byTask
+  const byTask = new Map<
+    string,
+    { slots: TaskSlotRow[]; deliverables: MessengerDeliverables[] }
+  >()
 
   const slotsResult = await supabase
     .from("task_assignments")
-    .select("id, task_id, role")
-    .in("task_id", [...new Set(links.map((link) => link.taskId))])
+    .select("id, task_id, role, member_id, state")
+    .in("task_id", taskIds)
     .order("created_at")
     .order("id")
   if (slotsResult.error) {
@@ -123,14 +141,20 @@ async function deliverablesOfTasks(
     })
   }
   const slots = slotsResult.data ?? []
-  for (const taskId of new Set(links.map((link) => link.taskId))) {
-    byTask.set(
-      taskId,
-      deliverablesByRole(
-        slots.filter((slot) => slot.task_id === taskId),
+  for (const taskId of taskIds) {
+    const own = slots.filter((slot) => slot.task_id === taskId)
+    byTask.set(taskId, {
+      slots: own.map((slot) => ({
+        id: slot.id,
+        role: slot.role,
+        memberId: slot.member_id,
+        state: slot.state,
+      })),
+      deliverables: deliverablesByRole(
+        own,
         links.filter((link) => link.taskId === taskId)
-      )
-    )
+      ),
+    })
   }
   return byTask
 }
@@ -158,7 +182,7 @@ async function handedBackSlots(
   }
 
   const nameById = nameMap(membersResult.data ?? [])
-  const deliverablesByTask = await deliverablesOfTasks(
+  const taskInfo = await slotsOfTasks(
     supabase,
     where,
     tasks.map((task) => task.id)
@@ -172,7 +196,13 @@ async function handedBackSlots(
       taskTitle: task.title,
       dueAt: task.due_at,
       referenceUrls: task.reference_urls,
-      deliverables: deliverablesByTask.get(task.id) ?? [],
+      deliverables: taskInfo.get(task.id)?.deliverables ?? [],
+      taskSlots: (taskInfo.get(task.id)?.slots ?? []).map((own) => ({
+        id: own.id,
+        role: own.role,
+        memberName: nameById.get(own.memberId) ?? null,
+        state: own.state,
+      })),
       role: slot.role,
       roleLabel: PRODUCTION_ROLE_LABELS[slot.role],
       memberId: slot.member_id,

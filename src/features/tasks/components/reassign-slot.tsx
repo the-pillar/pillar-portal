@@ -20,7 +20,11 @@ import { cn } from "@/lib/utils"
 
 import { reassignSlotAction } from "../actions"
 import { taskErrorMessage, type TaskErrorCode } from "../errors"
-import { buildMessengerMessage, type MessengerDeliverables } from "../messenger"
+import {
+  buildMessengerMessage,
+  type MessengerDeliverables,
+  type MessengerSlot,
+} from "../messenger"
 import type { ReassignOptions } from "../queries/reassign"
 import {
   buildReassignList,
@@ -49,7 +53,7 @@ type ProductionRole = (typeof PRODUCTION_ROLES)[number]
  * (`expectedUpdatedAt` then, AD-21), so a refresh while it is open (after a
  * refused pair, say) can't move the version past an answer the approver
  * never saw. On success the dialog closes and a toast names the new member,
- * with Copy for Messenger for this slot's role. On a refusal useCommand's
+ * with Copy for Messenger for the whole task, this slot as it now stands. On a refusal useCommand's
  * toast and a refresh: a repeated pair names the member picked and keeps
  * the dialog open with the choice cleared; any other refusal closes it.
  * While it saves, the buttons stay focusable (`aria-disabled`) and ignore
@@ -63,6 +67,7 @@ export function ReassignSlot({
   taskDueAt,
   taskReferenceUrls,
   taskDeliverables,
+  taskSlots,
   slotId,
   role,
   memberId,
@@ -83,6 +88,8 @@ export function ReassignSlot({
   taskReferenceUrls: string[]
   /** The task's every deliverable link by role, for the Messenger message. */
   taskDeliverables: MessengerDeliverables[]
+  /** Every slot of the task as it stands now, this one included (by `id`). */
+  taskSlots: (MessengerSlot & { id: string })[]
   slotId: string
   role: ProductionRole
   /** The slot's member now. */
@@ -164,12 +171,18 @@ export function ReassignSlot({
     }
   }
 
-  function messengerText() {
+  // Every slot as it stands after this reassign: this one is the picked
+  // member's, awaiting a reply.
+  function messengerText(picked: ReassignMember) {
     return buildMessengerMessage(
       {
         id: taskId,
         title: taskTitle,
-        roles: [role],
+        slots: taskSlots.map(({ id: slotKey, ...slot }) =>
+          slotKey === slotId
+            ? { ...slot, memberName: picked.name, state: "awaiting_response" }
+            : slot
+        ),
         dueAt: taskDueAt,
         referenceUrls: taskReferenceUrls,
         deliverables: taskDeliverables,
@@ -197,7 +210,7 @@ export function ReassignSlot({
           reset()
           toast.success(
             reassignedMessage(picked.name),
-            copyForMessengerAction(messengerText(), onCopied)
+            copyForMessengerAction(messengerText(picked), onCopied)
           )
         },
         onFailure: (code) => {

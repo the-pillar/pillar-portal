@@ -95,11 +95,17 @@ export function TaskDetailView({
     )
   )
 
+  const messengerSlots = task.slots.map((slot) => ({
+    id: slot.id,
+    role: slot.role,
+    memberName: slot.memberName,
+    state: slot.state,
+  }))
   const message = buildMessengerMessage(
     {
       id: task.id,
       title: task.title,
-      roles: task.slots.map((slot) => slot.role),
+      slots: messengerSlots,
       dueAt: task.dueAt,
       referenceUrls: task.referenceUrls,
       deliverables,
@@ -344,6 +350,7 @@ export function TaskDetailView({
                       taskDueAt={task.dueAt}
                       taskReferenceUrls={task.referenceUrls}
                       taskDeliverables={deliverables}
+                      taskSlots={messengerSlots}
                       slotId={slot.id}
                       role={slot.role}
                       memberId={slot.memberId}

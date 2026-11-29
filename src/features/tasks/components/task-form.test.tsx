@@ -355,7 +355,7 @@ describe("TaskForm", () => {
     expect(toastSuccess).toHaveBeenCalledWith("Copied — paste it in Messenger.")
     // 09:00 on 2026-11-01 PHT, one Layout Artist slot, the new task's id.
     expect(writeText).toHaveBeenCalledWith(
-      "📌 Lay out the spread — Layout Artist · due Sun, Nov 1, 9:00 AM\nhttps://pillar.example/dashboard/tasks/task-1"
+      "📌 Lay out the spread — Layout Artist: Staff Layout Artist · due Sun, Nov 1, 9:00 AM\nhttps://pillar.example/dashboard/tasks/task-1"
     )
     vi.unstubAllGlobals()
 
@@ -584,6 +584,7 @@ const TASK: TaskEdit = {
       role: "layout_artist",
       memberId: MEMBER_1,
       memberName: "Staff Layout Artist",
+      state: "awaiting_response",
       linkCount: 0,
     },
     {
@@ -591,6 +592,7 @@ const TASK: TaskEdit = {
       role: "cartoonist",
       memberId: MEMBER_1,
       memberName: "Staff Layout Artist",
+      state: "awaiting_response",
       linkCount: 0,
     },
     {
@@ -598,6 +600,7 @@ const TASK: TaskEdit = {
       role: "photojournalist",
       memberId: FORMER,
       memberName: "Former member",
+      state: "needs_reassignment",
       linkCount: 0,
     },
   ],
@@ -826,9 +829,33 @@ describe("TaskForm in edit mode", () => {
     vi.stubGlobal("navigator", { clipboard: { writeText } })
     await toastSuccess.mock.calls[0][1].action.onClick()
     expect(toastSuccess).toHaveBeenCalledWith("Copied — paste it in Messenger.")
-    // 23:30 on 2026-10-31 PHT, every slot's role, the task's own link.
+    // 23:30 on 2026-10-31 PHT, every slot as it stands (the unchanged Photojournalist slot stays handed back), the task's own link.
     expect(writeText).toHaveBeenCalledWith(
-      `📌 Lay out the spread — Layout Artist / Cartoonist / Photojournalist / Writer · due Sat, Oct 31, 11:30 PM\nhttps://pillar.example/dashboard/tasks/${TASK_ID}\n\nReference\n• example.com: https://example.com/brief`
+      `📌 Lay out the spread — Layout Artist: Staff Layout Artist / Cartoonist: Head Layout Artist / Photojournalist: needs someone / Writer: Head Layout Artist · due Sat, Oct 31, 11:30 PM\nhttps://pillar.example/dashboard/tasks/${TASK_ID}\n\nReference\n• example.com: https://example.com/brief`
+    )
+  })
+
+  it("names the new member for a changed handed-back slot, and keeps the unchanged slots' names and states", async () => {
+    updateTaskAction.mockResolvedValue({
+      ok: true,
+      data: { taskId: TASK_ID, newAssignee: true },
+    })
+    const user = userEvent.setup()
+    render(<EditPage />)
+
+    // The Photojournalist slot (FORMER, needs_reassignment) gets a new member.
+    await choose(user, memberBoxes()[2], "Head Layout Artist")
+    await user.click(save())
+    await waitFor(() => expect(push).toHaveBeenCalledOnce())
+
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal("navigator", { clipboard: { writeText } })
+    await toastSuccess.mock.calls[0][1].action.onClick()
+    const head = writeText.mock.calls[0][0].split("\n")[0]
+    expect(head).toContain("Photojournalist: Head Layout Artist")
+    expect(head).not.toContain("needs someone")
+    expect(head).toContain(
+      "Layout Artist: Staff Layout Artist / Cartoonist: Staff Layout Artist"
     )
   })
 

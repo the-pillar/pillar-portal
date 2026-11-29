@@ -14,6 +14,14 @@ const LABELS = {
   broadcast_journalist: "Broadcast Journalist",
   videojournalist: "Videojournalist",
 }
+function slot(
+  role: keyof typeof LABELS,
+  memberName: string | null = "Kai",
+  state:
+    "awaiting_response" | "needs_reassignment" | "on_it" = "awaiting_response"
+) {
+  return { role, memberName, state }
+}
 const ID = "00000000-0000-4000-8000-000000000021"
 // 17:00 PHT on Friday, October 16, 2026.
 const DUE = "2026-10-16T09:00:00+00:00"
@@ -25,7 +33,7 @@ describe("buildMessengerMessage", () => {
         {
           id: ID,
           title: "Lay out",
-          roles: ["layout_artist"],
+          slots: [slot("layout_artist")],
           dueAt: DUE,
           referenceUrls: [],
           deliverables: [],
@@ -34,7 +42,7 @@ describe("buildMessengerMessage", () => {
         LABELS
       )
     ).toBe(
-      `📌 Lay out — Layout Artist · due Fri, Oct 16, 5:00 PM\nhttps://pillar.example/dashboard/tasks/${ID}`
+      `📌 Lay out — Layout Artist: Kai · due Fri, Oct 16, 5:00 PM\nhttps://pillar.example/dashboard/tasks/${ID}`
     )
   })
 
@@ -44,7 +52,7 @@ describe("buildMessengerMessage", () => {
         {
           id: ID,
           title: "Lay out",
-          roles: ["layout_artist"],
+          slots: [slot("layout_artist")],
           dueAt: DUE,
           referenceUrls: [
             "https://drive.google.com/drive/folders/1",
@@ -57,16 +65,63 @@ describe("buildMessengerMessage", () => {
         LABELS
       )
     ).toBe(
-      `📌 Lay out — Layout Artist · due Fri, Oct 16, 5:00 PM\nhttps://pillar.example/dashboard/tasks/${ID}\n\nReference\n• Google Drive: https://drive.google.com/drive/folders/1\n• Canva: https://www.canva.com/design/2\n• example.org: https://example.org/x`
+      `📌 Lay out — Layout Artist: Kai · due Fri, Oct 16, 5:00 PM\nhttps://pillar.example/dashboard/tasks/${ID}\n\nReference\n• Google Drive: https://drive.google.com/drive/folders/1\n• Canva: https://www.canva.com/design/2\n• example.org: https://example.org/x`
     )
   })
 
-  it("de-duplicates roles and keeps slot order", () => {
+  it("names each role's members, joined in order of first appearance", () => {
     const message = buildMessengerMessage(
       {
         id: ID,
         title: "T",
-        roles: ["photojournalist", "layout_artist", "photojournalist"],
+        slots: [
+          slot("layout_artist", "Paolo"),
+          slot("writer", "Jomar"),
+          slot("writer", "Ana"),
+        ],
+        dueAt: DUE,
+        referenceUrls: [],
+        deliverables: [],
+      },
+      "https://pillar.example",
+      LABELS
+    )
+    expect(message).toContain(
+      "— Layout Artist: Paolo / Writer: Jomar, Ana · due Fri"
+    )
+  })
+
+  it("reads needs someone for a handed-back slot and Former member for a null name", () => {
+    const message = buildMessengerMessage(
+      {
+        id: ID,
+        title: "T",
+        slots: [
+          slot("writer", "Jomar", "needs_reassignment"),
+          slot("layout_artist", null),
+        ],
+        dueAt: DUE,
+        referenceUrls: [],
+        deliverables: [],
+      },
+      "https://pillar.example",
+      LABELS
+    )
+    expect(message).toContain(
+      "— Writer: needs someone / Layout Artist: Former member ·"
+    )
+  })
+
+  it("shows a repeated name within a role once and keeps slot order", () => {
+    const message = buildMessengerMessage(
+      {
+        id: ID,
+        title: "T",
+        slots: [
+          slot("photojournalist", "Ana"),
+          slot("layout_artist", "Paolo"),
+          slot("photojournalist", "Ana"),
+        ],
         dueAt: new Date(DUE),
         referenceUrls: [],
         deliverables: [],
@@ -74,7 +129,7 @@ describe("buildMessengerMessage", () => {
       "https://pillar.example",
       LABELS
     )
-    expect(message).toContain("— Photojournalist / Layout Artist ·")
+    expect(message).toContain("— Photojournalist: Ana / Layout Artist: Paolo ·")
   })
 
   it.each(["Asia/Manila", "UTC", "America/Los_Angeles", "Pacific/Kiritimati"])(
@@ -86,7 +141,7 @@ describe("buildMessengerMessage", () => {
           {
             id: ID,
             title: "T",
-            roles: ["writer"],
+            slots: [slot("writer")],
             dueAt: DUE,
             referenceUrls: [],
             deliverables: [],
@@ -103,7 +158,7 @@ describe("buildMessengerMessage", () => {
       {
         id: ID,
         title: "T",
-        roles: ["writer"],
+        slots: [slot("writer")],
         dueAt: DUE,
         referenceUrls: [],
         deliverables: [],
@@ -121,10 +176,10 @@ describe("deliverables in the message", () => {
   const base = {
     id: ID,
     title: "Lay out",
-    roles: ["layout_artist" as const, "writer" as const],
+    slots: [slot("layout_artist"), slot("writer")],
     dueAt: DUE,
   }
-  const head = `📌 Lay out — Layout Artist / Writer · due Fri, Oct 16, 5:00 PM\nhttps://pillar.example/dashboard/tasks/${ID}`
+  const head = `📌 Lay out — Layout Artist: Kai / Writer: Kai · due Fri, Oct 16, 5:00 PM\nhttps://pillar.example/dashboard/tasks/${ID}`
 
   it("follows Reference with one block per role", () => {
     expect(

@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server"
 import { utcToPhtInput } from "@/lib/time"
 
 import { deliverablesByRole, type MessengerDeliverables } from "../messenger"
+import type { SlotState } from "../status"
 import { getDeliverableLinks } from "./deliverable-links"
 import { FORMER_MEMBER, nameMap, taskIdSchema } from "./shared"
 
@@ -17,6 +18,8 @@ export type TaskEditSlot = {
    * so the form can still name a member its pickers don't offer.
    */
   memberName: string
+  /** The slot's state, for the Messenger text after an edit. */
+  state: SlotState
   /** How many deliverable links the slot holds; the edit form says so. */
   linkCount: number
 }
@@ -80,7 +83,7 @@ export async function getTaskEdit(id: string): Promise<TaskEdit | null> {
         .maybeSingle(),
       supabase
         .from("task_assignments")
-        .select("id, member_id, role")
+        .select("id, member_id, role, state")
         .eq("task_id", id)
         .order("created_at")
         .order("id"),
@@ -145,6 +148,7 @@ export async function getTaskEdit(id: string): Promise<TaskEdit | null> {
       role: slot.role,
       memberId: slot.member_id,
       memberName: nameById.get(slot.member_id) ?? FORMER_MEMBER,
+      state: slot.state,
       linkCount: links.filter((link) => link.slotId === slot.id).length,
     })),
     done: task.column === "done",

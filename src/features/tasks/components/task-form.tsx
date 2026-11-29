@@ -52,7 +52,11 @@ import {
   type TaskErrorCode,
 } from "../errors"
 import { ReferenceLinksField } from "./reference-links-field"
-import { buildMessengerMessage, type MessengerDeliverables } from "../messenger"
+import {
+  buildMessengerMessage,
+  type MessengerDeliverables,
+  type MessengerSlot,
+} from "../messenger"
 import type { TaskEdit, TaskEditSlot } from "../queries/task-edit"
 import type { SlotMemberOption, TaskFormOptions } from "../queries/task-form"
 import {
@@ -195,26 +199,64 @@ function blankToNull(value: unknown): string | null {
   return typeof value === "string" && value.trim() !== "" ? value : null
 }
 
+// The slots as they stand once the save is done: a slot that kept its member
+// keeps the loaded name and state (edit mode only), anything else is awaiting
+// a reply from the member the picker shows. Null when a name is unknown.
+function messengerSlots(
+  data: TaskFormValues,
+  options: TaskFormOptions,
+  task: TaskEdit | undefined
+): MessengerSlot[] | null {
+  const slots: MessengerSlot[] = []
+  for (const slot of data.slots) {
+    const loaded =
+      slot.id !== undefined
+        ? task?.slots.find((own) => own.id === slot.id)
+        : undefined
+    if (loaded !== undefined && slot.memberId === loaded.memberId) {
+      slots.push({
+        role: slot.role,
+        memberName: loaded.memberName,
+        state: loaded.state,
+      })
+      continue
+    }
+    const picked = options.allMembers.find(
+      (member) => member.id === slot.memberId
+    )
+    if (picked === undefined) return null
+    slots.push({
+      role: slot.role,
+      memberName: picked.name,
+      state: "awaiting_response",
+    })
+  }
+  return slots
+}
+
 // The task is saved by now, so a message that can't be built must not turn
 // the save into a failure: the toast just loses its action.
 function messengerMessage(
   taskId: string,
   data: TaskFormValues,
-  roleLabels: TaskFormOptions["roleLabels"],
-  deliverables: MessengerDeliverables[]
+  options: TaskFormOptions,
+  deliverables: MessengerDeliverables[],
+  task?: TaskEdit
 ): string | null {
   try {
+    const slots = messengerSlots(data, options, task)
+    if (slots === null) return null
     return buildMessengerMessage(
       {
         id: taskId,
         title: data.title,
-        roles: data.slots.map((slot) => slot.role),
+        slots,
         dueAt: phtInputToUtc(data.dueAt),
         referenceUrls: data.referenceUrls,
         deliverables,
       },
       clientEnv.NEXT_PUBLIC_SITE_URL,
-      roleLabels
+      options.roleLabels
     )
   } catch {
     return null
@@ -404,7 +446,7 @@ export function TaskForm({
       return
     }
     // A new task has no deliverable links.
-    const text = messengerMessage(result.data.id, data, options.roleLabels, [])
+    const text = messengerMessage(result.data.id, data, options, [])
     if (onCreated) {
       onCreated(result.data.id, text)
       return
@@ -477,12 +519,7 @@ export function TaskForm({
     }
     const { taskId, newAssignee } = result.data
     const text = newAssignee
-      ? messengerMessage(
-          taskId,
-          data,
-          options.roleLabels,
-          task?.deliverables ?? []
-        )
+      ? messengerMessage(taskId, data, options, task?.deliverables ?? [], task)
       : null
     toast.success(
       "Task saved.",

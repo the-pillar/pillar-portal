@@ -42,9 +42,14 @@ const TASK_ROW = {
 }
 
 const SLOT_ROWS = [
-  { id: SLOT_A, member_id: STAFF, role: "layout_artist" },
-  { id: SLOT_B, member_id: WRITER, role: "writer" },
-  { id: SLOT_C, member_id: FORMER, role: "cartoonist" },
+  { id: SLOT_A, member_id: STAFF, role: "layout_artist", state: "on_it" },
+  { id: SLOT_B, member_id: WRITER, role: "writer", state: "awaiting_response" },
+  {
+    id: SLOT_C,
+    member_id: FORMER,
+    role: "cartoonist",
+    state: "needs_reassignment",
+  },
 ]
 
 type Call = { table: string; calls: [string, ...unknown[]][] }
@@ -144,7 +149,7 @@ describe("getTaskEdit", () => {
     ])
     expect(tasks.calls).toContainEqual(["eq", "id", TASK_ID])
     const slots = calls.find((c) => c.table === "task_assignments")!
-    expect(slots.calls).toContainEqual(["select", "id, member_id, role"])
+    expect(slots.calls).toContainEqual(["select", "id, member_id, role, state"])
     expect(slots.calls).toContainEqual(["eq", "task_id", TASK_ID])
     expect(slots.calls.filter(([method]) => method === "order")).toEqual([
       ["order", "created_at"],
@@ -218,6 +223,7 @@ describe("getTaskEdit", () => {
           role: "layout_artist",
           memberId: STAFF,
           memberName: "Staff Layout Artist",
+          state: "on_it",
           linkCount: 0,
         },
         {
@@ -225,6 +231,7 @@ describe("getTaskEdit", () => {
           role: "writer",
           memberId: WRITER,
           memberName: "Staff Writer",
+          state: "awaiting_response",
           linkCount: 0,
         },
         {
@@ -232,6 +239,7 @@ describe("getTaskEdit", () => {
           role: "cartoonist",
           memberId: FORMER,
           memberName: "Former member",
+          state: "needs_reassignment",
           linkCount: 0,
         },
       ],
