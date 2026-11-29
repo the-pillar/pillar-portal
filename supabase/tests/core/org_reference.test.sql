@@ -16,7 +16,7 @@ begin;
 set local role postgres;
 set local search_path = "$user", public, extensions;
 
-select plan(24);
+select plan(26);
 
 -- Counts.
 
@@ -157,6 +157,13 @@ select results_eq(
   'the Sci-Tech Editor title'
 );
 
+select set_eq(
+  $$ select id from public.positions where approves_any_task $$,
+  $$ values ('editor_in_chief'), ('associate_editor'), ('managing_editor'),
+            ('online_manager') $$,
+  'the 3 top editors and the Online Manager approve any task'
+);
+
 -- Constraints.
 
 select throws_ok(
@@ -241,6 +248,39 @@ select bag_eq(
   $$ select * from public.positions $$,
   $$ select * from positions_before $$,
   'the re-run restores every position, each exactly once'
+);
+
+-- core_approves_any_task re-runs safely: tamper with the flag, run it twice.
+
+update public.positions set approves_any_task = not approves_any_task;
+
+do $$
+declare
+  v_statement text;
+  v_found boolean := false;
+begin
+  set local role postgres;
+  for i in 1..2 loop
+    for v_statement in
+      select unnest(m.statements)
+      from supabase_migrations.schema_migrations m
+      where m.name = 'core_approves_any_task'
+    loop
+      v_found := true;
+      execute v_statement;
+    end loop;
+  end loop;
+  if not v_found then
+    raise exception 'core_approves_any_task is not recorded in supabase_migrations.schema_migrations';
+  end if;
+end
+$$;
+
+select set_eq(
+  $$ select id from public.positions where approves_any_task $$,
+  $$ values ('editor_in_chief'), ('associate_editor'), ('managing_editor'),
+            ('online_manager') $$,
+  'the re-run sets the flag on exactly the four positions'
 );
 
 select * from finish();

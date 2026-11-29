@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils"
 
 import { respondToSlotAction } from "../actions"
 import { taskErrorMessage } from "../errors"
+import type { TaskColumn } from "../status"
 import { HandBackForm } from "./hand-back-form"
 import { useHandBackPanel } from "./use-hand-back-panel"
 
@@ -16,6 +17,9 @@ const SUCCESS_COPY = {
   on_it: "You're on it.",
   needs_reassignment: "Handed back — your head will reassign it.",
 } as const
+
+// An I'm on it on a To Do task also moves it to Doing, in the same command.
+const MOVED_TO_DOING_COPY = "You're on it. Moved to Doing."
 
 type Response = keyof typeof SUCCESS_COPY
 
@@ -29,6 +33,9 @@ type Response = keyof typeof SUCCESS_COPY
  * component then goes away, so focus moves first to the slot's row
  * (`rowId`, an element with `tabIndex={-1}`).
  *
+ * `taskColumn` is the column the task is in as rendered: I'm on it on a To
+ * Do task is confirmed with "Moved to Doing", as the command moves it.
+ *
  * `slotLabel` (the slot's role) tells two sets of buttons apart for a
  * screen reader when the viewer holds two slots on one task.
  */
@@ -36,11 +43,13 @@ export function SlotResponse({
   slotId,
   slotLabel,
   rowId,
+  taskColumn,
   className,
 }: {
   slotId: string
   slotLabel: string
   rowId: string
+  taskColumn: TaskColumn
   /** Overrides the root's `mt-3`, where a container supplies the spacing. */
   className?: string
 }) {
@@ -78,7 +87,11 @@ export function SlotResponse({
       {
         onSuccess: () => {
           document.getElementById(rowId)?.focus()
-          toast.success(SUCCESS_COPY[response])
+          toast.success(
+            response === "on_it" && taskColumn === "to_do"
+              ? MOVED_TO_DOING_COPY
+              : SUCCESS_COPY[response]
+          )
         },
       }
     )

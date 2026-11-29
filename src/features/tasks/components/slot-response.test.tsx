@@ -12,6 +12,7 @@ import userEvent from "@testing-library/user-event"
 import axe from "axe-core"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import type { TaskColumn } from "../status"
 import { SlotResponse } from "./slot-response"
 
 // vi.mock factories run before this file's imports, so what they share with
@@ -50,7 +51,13 @@ async function axeViolations(node: Element) {
 // The slot's row, as TaskDetailView renders it: the focus target once the
 // answer is saved and SlotResponse goes away (`respondable: false`, as after
 // revalidation).
-function SlotRow({ respondable = true }: { respondable?: boolean }) {
+function SlotRow({
+  respondable = true,
+  taskColumn = "doing",
+}: {
+  respondable?: boolean
+  taskColumn?: TaskColumn
+}) {
   return (
     <ul>
       <li id={ROW_ID} tabIndex={-1}>
@@ -60,6 +67,7 @@ function SlotRow({ respondable = true }: { respondable?: boolean }) {
             slotId={SLOT_ID}
             slotLabel="Layout Artist"
             rowId={ROW_ID}
+            taskColumn={taskColumn}
           />
         )}
       </li>
@@ -118,6 +126,23 @@ describe("SlotResponse", () => {
       expect(toastSuccess).toHaveBeenCalledExactlyOnceWith("You're on it.")
     )
     expect(refresh).not.toHaveBeenCalled()
+  })
+
+  it("says it moved the task to Doing when it was in To Do", async () => {
+    const user = userEvent.setup()
+    respondToSlotAction.mockResolvedValue({
+      ok: true,
+      data: { state: "on_it" },
+    })
+    render(<SlotRow taskColumn="to_do" />)
+
+    await user.click(onIt())
+
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledExactlyOnceWith(
+        "You're on it. Moved to Doing."
+      )
+    )
   })
 
   it("keeps the buttons focusable but inert while the answer is saving", async () => {

@@ -430,6 +430,7 @@ export type Database = {
       }
       positions: {
         Row: {
+          approves_any_task: boolean
           desk_id: string | null
           heads_desk_id: string | null
           heads_section_id: string | null
@@ -441,6 +442,7 @@ export type Database = {
           title: string
         }
         Insert: {
+          approves_any_task?: boolean
           desk_id?: string | null
           heads_desk_id?: string | null
           heads_section_id?: string | null
@@ -452,6 +454,7 @@ export type Database = {
           title: string
         }
         Update: {
+          approves_any_task?: boolean
           desk_id?: string | null
           heads_desk_id?: string | null
           heads_section_id?: string | null

@@ -67,7 +67,7 @@ language sql as $$
           p_desk, '2026-11-01T00:00:00+08', 'https://example.com/fixture',
           p_column,
           case when p_column = 'done' then '2026-10-02T09:00:00+08'::timestamptz end,
-          '00000000-0000-4000-a000-000000000004',
+          '00000000-0000-4000-a000-000000000014',
           '2026-10-01T00:00:00+08', '2026-10-01T00:00:00+08')
 $$;
 
@@ -146,6 +146,10 @@ select pg_temp.new_member('00000000-0000-4000-a000-000000000012', 'ed-staff-2@ex
 select pg_temp.new_member('00000000-0000-4000-a000-000000000013', 'ed-deactivated@example.com', 'staff_photojournalist');
 update public.members set deactivated_at = now()
 where id = '00000000-0000-4000-a000-000000000013';
+
+-- The fixture tasks' creator, who calls nothing: a creator approves their own
+-- task (is_task_approver), so a caller must not be one.
+select pg_temp.new_member('00000000-0000-4000-a000-000000000014', 'ed-creator@example.com', 'finance_manager');
 
 -- b01, the text edit: Layout, Doing, sent back (a revision note stands),
 -- with the assignee's On it slot c11, their handed-back slot c12 (with a

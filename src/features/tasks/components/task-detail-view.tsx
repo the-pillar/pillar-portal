@@ -184,6 +184,7 @@ export function TaskDetailView({
                 slotId={barSlot.id}
                 slotLabel={task.roleLabels[barSlot.role]}
                 rowId={`slot-${barSlot.id}`}
+                taskColumn={task.column}
                 className="col-span-2 mt-0"
               />
             ) : (
@@ -317,6 +318,7 @@ export function TaskDetailView({
                   slotId={slot.id}
                   slotLabel={roleLabel}
                   rowId={rowId}
+                  taskColumn={task.column}
                 />
               )}
               {!inBar && handBackable.has(slot.id) && (

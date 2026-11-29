@@ -83,7 +83,7 @@ update public.members set declined_at = now()
 where id = '00000000-0000-4000-a000-000000000015';
 
 -- b01 To Do and b02 Doing, each with a02 and a12 On it; b03 For Review (a02
--- On it), b04 deleted, b05 Done, b06 To Do (a02 awaiting, for slot edits).
+-- On it), b04 deleted, b05 Done, b06 Doing (a02 awaiting, for slot edits; Doing so I'm on it moves nothing).
 select pg_temp.new_task('00000000-0000-4000-b000-000000000001', 'to_do');
 select pg_temp.new_slot('00000000-0000-4000-c000-000000000011', '00000000-0000-4000-b000-000000000001', '00000000-0000-4000-a000-000000000002', 'layout_artist', 'on_it');
 select pg_temp.new_slot('00000000-0000-4000-c000-000000000012', '00000000-0000-4000-b000-000000000001', '00000000-0000-4000-a000-000000000012', 'cartoonist', 'on_it');
@@ -98,7 +98,7 @@ update public.tasks set deleted_at = '2026-10-02T00:00:00+08'
 where id = '00000000-0000-4000-b000-000000000004';
 select pg_temp.new_task('00000000-0000-4000-b000-000000000005', 'done');
 select pg_temp.new_slot('00000000-0000-4000-c000-000000000051', '00000000-0000-4000-b000-000000000005', '00000000-0000-4000-a000-000000000002', 'layout_artist', 'on_it');
-select pg_temp.new_task('00000000-0000-4000-b000-000000000006', 'to_do');
+select pg_temp.new_task('00000000-0000-4000-b000-000000000006', 'doing');
 select pg_temp.new_slot('00000000-0000-4000-c000-000000000061', '00000000-0000-4000-b000-000000000006', '00000000-0000-4000-a000-000000000002', 'layout_artist', 'awaiting_response');
 select pg_temp.new_slot('00000000-0000-4000-c000-000000000062', '00000000-0000-4000-b000-000000000006', '00000000-0000-4000-a000-000000000002', 'cartoonist', 'on_it');
 
