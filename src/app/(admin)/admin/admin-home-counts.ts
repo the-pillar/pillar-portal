@@ -1,8 +1,16 @@
-import { countPendingApprovalsForViewer } from "@/features/members"
 import {
+  countPendingApprovalsForViewer,
+  PRODUCTION_ROLE_LABELS,
+} from "@/features/members"
+import {
+  buildMessengerMessage,
   countReviewQueueForViewer,
   getHandedBackForViewer,
+  getNoReplyForViewer,
+  taskHref,
 } from "@/features/tasks"
+import { clientEnv } from "@/lib/env.client"
+import { phtDayKey } from "@/lib/time"
 
 import type { AdminHomeCard, AdminHomeRow } from "./admin-home"
 
@@ -19,7 +27,8 @@ type AdminHomeCardSource = Pick<
 export type AdminHomeCount =
   | (AdminHomeCardSource & { count: () => Promise<number> })
   | (AdminHomeCardSource & {
-      linkLabel: string
+      /** Ends the card in a link to `href`; without it every row shows and no link. */
+      linkLabel?: string
       rows: () => Promise<AdminHomeRow[]>
     })
 
@@ -34,6 +43,55 @@ async function handedBackRows(): Promise<AdminHomeRow[]> {
     id: slot.slotId,
     text: `${slot.taskTitle} · ${slot.roleLabel} · ${slot.memberName}`,
     reason: slot.reason,
+    title: slot.taskTitle,
+  }))
+}
+
+const DAY_MS = 86_400_000
+
+/**
+ * How long a slot has waited, in PHT calendar days: "today", "1 day",
+ * "<n> days".
+ */
+export function waitingAge(since: string, now: Date): string {
+  const days = Math.round(
+    (Date.parse(phtDayKey(now)) - Date.parse(phtDayKey(since))) / DAY_MS
+  )
+  if (days <= 0) return "today"
+  return days === 1 ? "1 day" : `${days} days`
+}
+
+/**
+ * The No reply yet card's rows, from one getNoReplyForViewer() read:
+ * "<member> · <role> · <task title> · <age>", linked to the task, with the
+ * task's Messenger message as it stands.
+ */
+async function noReplyRows(): Promise<AdminHomeRow[]> {
+  const slots = await getNoReplyForViewer()
+  const now = new Date()
+  return slots.map((slot) => ({
+    id: slot.slotId,
+    text: `${slot.memberName} · ${slot.roleLabel} · ${slot.taskTitle} · ${waitingAge(slot.waitingSince, now)}`,
+    reason: null,
+    title: slot.taskTitle,
+    href: taskHref(slot.taskId, "/admin"),
+    message: buildMessengerMessage(
+      {
+        id: slot.taskId,
+        title: slot.taskTitle,
+        slots: slot.taskSlots.map((own) => ({
+          role: own.role,
+          memberName: own.memberName,
+          state: own.state,
+        })),
+        dueAt: slot.dueAt,
+        referenceUrls: slot.referenceUrls,
+        deliverables: slot.deliverables,
+      },
+      clientEnv.NEXT_PUBLIC_SITE_URL,
+      PRODUCTION_ROLE_LABELS
+    ),
+    copyLabel: slot.taskTitle,
   }))
 }
 
@@ -67,5 +125,12 @@ export const ADMIN_HOME_COUNTS: readonly AdminHomeCount[] = [
     href: "/admin/tasks",
     family: "progress",
     count: countReviewQueueForViewer,
+  },
+  {
+    id: "no-reply",
+    label: "No reply yet",
+    href: "/admin/tasks",
+    family: "neutral",
+    rows: noReplyRows,
   },
 ]

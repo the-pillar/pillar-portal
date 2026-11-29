@@ -11,6 +11,11 @@ export const TASK_CHANGES_TOPIC = "task-changes"
 const REFRESH_DELAY_MS = 300
 // A steady stream of events can't hold a refresh off for longer than this.
 const REFRESH_MAX_WAIT_MS = 2000
+// Live mode: a hidden tab refreshes at most this often, and a refresh held by
+// an open dialog or menu looks again this often.
+const HIDDEN_REFRESH_EVERY_MS = 60_000
+const HOLD_RETRY_MS = 1000
+const OVERLAY_SELECTOR = '[role="dialog"],[role="alertdialog"],[role="menu"]'
 
 /**
  * Keeps an open Board or Task detail current (AD-14): joins the private
@@ -27,15 +32,23 @@ const REFRESH_MAX_WAIT_MS = 2000
  * events in the gap were missed.
  *
  * A hidden tab doesn't refresh; it refreshes once when it is shown again if
- * anything changed meanwhile. realtime-js hands back an existing channel with
+ * anything changed meanwhile. With `live` (Admin home and Tasks, Story 8.22)
+ * a hidden tab refreshes too, at most once a minute, and once more when it is
+ * shown if a change came in meanwhile; and a refresh waits while a dialog,
+ * alertdialog or menu is open, looking again every second. The DOM answers
+ * that, not React state: Radix unmounts closed content, so one is present
+ * exactly while it is open. realtime-js hands back an existing channel with
  * the same topic, even one still leaving after an earlier Board unmounted, and
  * joining that one would do nothing, so a leftover is removed first.
  */
 export function TaskChangesRefresher({
   deliverableLinks = false,
+  live = false,
 }: {
   /** Task detail also listens to `task_deliverable_links`; the Board doesn't. */
   deliverableLinks?: boolean
+  /** Admin home and Tasks: also refresh while hidden, and wait for a dialog. */
+  live?: boolean
 }) {
   const router = useRouter()
 
@@ -48,7 +61,35 @@ export function TaskChangesRefresher({
     let joinedBefore = false
     let changedWhileHidden = false
 
+    let lastRefreshAt = 0
+
+    // Live mode's one path to a refresh: held by an open dialog or menu, and
+    // throttled while the tab is hidden.
+    function attempt() {
+      timer = undefined
+      firstEventAt = undefined
+      if (document.querySelector(OVERLAY_SELECTOR)) {
+        timer = setTimeout(attempt, HOLD_RETRY_MS)
+        return
+      }
+      if (document.hidden) {
+        const wait = lastRefreshAt + HIDDEN_REFRESH_EVERY_MS - Date.now()
+        if (wait > 0) {
+          changedWhileHidden = true
+          timer = setTimeout(attempt, wait)
+          return
+        }
+      }
+      changedWhileHidden = false
+      lastRefreshAt = Date.now()
+      router.refresh()
+    }
+
     function refreshNow() {
+      if (live) {
+        attempt()
+        return
+      }
       timer = undefined
       firstEventAt = undefined
       if (document.hidden) {
@@ -71,6 +112,11 @@ export function TaskChangesRefresher({
 
     function onVisibilityChange() {
       if (document.hidden || !changedWhileHidden) return
+      if (live) {
+        clearTimeout(timer)
+        attempt()
+        return
+      }
       changedWhileHidden = false
       router.refresh()
     }
@@ -127,7 +173,7 @@ export function TaskChangesRefresher({
       document.removeEventListener("visibilitychange", onVisibilityChange)
       if (channel) void supabase.removeChannel(channel)
     }
-  }, [router, deliverableLinks])
+  }, [router, deliverableLinks, live])
 
   return null
 }

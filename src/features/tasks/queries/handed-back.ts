@@ -1,20 +1,11 @@
 import "server-only"
 
-import {
-  getCurrentMember,
-  PRODUCTION_ROLE_LABELS,
-  type ProductionRole,
-} from "@/features/members"
+import { PRODUCTION_ROLE_LABELS, type ProductionRole } from "@/features/members"
 import { createClient } from "@/lib/supabase/server"
 
-import {
-  deliverablesByRole,
-  type MessengerDeliverables,
-  type MessengerSlot,
-} from "../messenger"
-import type { SlotState } from "../status"
-import { getDeliverableLinks } from "./deliverable-links"
+import type { MessengerDeliverables, MessengerSlot } from "../messenger"
 import { FORMER_MEMBER, nameMap } from "./shared"
+import { slotsOfTasks, viewerMayApprove } from "./task-slots"
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>
 
@@ -103,62 +94,6 @@ async function reassignableHandedBack(supabase: ServerClient, where: string) {
   return tasks.filter((task) => reassignable.has(task.id))
 }
 
-type TaskSlotRow = {
-  id: string
-  role: ProductionRole
-  memberId: string
-  state: SlotState
-}
-
-/**
- * Each kept task's every slot and its deliverable links by role. The tasks'
- * own read embeds only the handed-back slots, so all the slots of the kept
- * tasks are read afterwards (slot order: created_at, then id), for the
- * reassign Messenger text's names. Throws on any query error.
- */
-async function slotsOfTasks(
-  supabase: ServerClient,
-  where: string,
-  taskIds: string[]
-): Promise<
-  Map<string, { slots: TaskSlotRow[]; deliverables: MessengerDeliverables[] }>
-> {
-  const links = await getDeliverableLinks(taskIds)
-  const byTask = new Map<
-    string,
-    { slots: TaskSlotRow[]; deliverables: MessengerDeliverables[] }
-  >()
-
-  const slotsResult = await supabase
-    .from("task_assignments")
-    .select("id, task_id, role, member_id, state")
-    .in("task_id", taskIds)
-    .order("created_at")
-    .order("id")
-  if (slotsResult.error) {
-    throw new Error(`${where}: reading task_assignments failed`, {
-      cause: slotsResult.error,
-    })
-  }
-  const slots = slotsResult.data ?? []
-  for (const taskId of taskIds) {
-    const own = slots.filter((slot) => slot.task_id === taskId)
-    byTask.set(taskId, {
-      slots: own.map((slot) => ({
-        id: slot.id,
-        role: slot.role,
-        memberId: slot.member_id,
-        state: slot.state,
-      })),
-      deliverables: deliverablesByRole(
-        own,
-        links.filter((link) => link.taskId === taskId)
-      ),
-    })
-  }
-  return byTask
-}
-
 /**
  * The read's rows, one per slot in its order, with the members' names from
  * member_directory (never `members`). The whole directory is read rather
@@ -210,15 +145,6 @@ async function handedBackSlots(
       reason: slot.assignment_reasons?.reason ?? null,
     }))
   )
-}
-
-/**
- * Only an active editorial_admin can be an approver; anyone else, signed out
- * included, needs no query.
- */
-async function viewerMayApprove() {
-  const member = await getCurrentMember()
-  return member?.state === "active" && member.role === "editorial_admin"
 }
 
 /**

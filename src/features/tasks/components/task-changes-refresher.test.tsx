@@ -45,9 +45,9 @@ const { refresh, createClient, state } = vi.hoisted(() => {
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }))
 vi.mock("@/lib/supabase/client", () => ({ createClient }))
 
-async function mount(deliverableLinks = false) {
+async function mount(deliverableLinks = false, live = false) {
   const view = render(
-    <TaskChangesRefresher deliverableLinks={deliverableLinks} />
+    <TaskChangesRefresher deliverableLinks={deliverableLinks} live={live} />
   )
   // Let the awaited setAuth() settle so the channel is joined.
   await act(async () => {})
@@ -267,5 +267,97 @@ describe("TaskChangesRefresher", () => {
 
     expect(state.channelCalls).toEqual([])
     expect(state.removeChannel).not.toHaveBeenCalled()
+  })
+
+  describe("live (Story 8.22)", () => {
+    const live = () => mount(false, true)
+
+    it("still listens to tasks and task_assignments only", async () => {
+      await live()
+
+      expect(state.listeners.map((listener) => listener.filter)).toEqual([
+        { event: "*", schema: "public", table: "tasks" },
+        { event: "*", schema: "public", table: "task_assignments" },
+      ])
+    })
+
+    it("refreshes a visible tab on the usual debounce", async () => {
+      await live()
+
+      state.listeners[0].callback()
+      vi.advanceTimersByTime(300)
+
+      expect(refresh).toHaveBeenCalledTimes(1)
+    })
+
+    it("refreshes a hidden tab, at most once a minute", async () => {
+      await live()
+      hidden = true
+
+      // Five changes in 30 s: one refresh, then the next waits the minute.
+      for (let i = 0; i < 5; i++) {
+        state.listeners[0].callback()
+        vi.advanceTimersByTime(6000)
+      }
+      expect(refresh).toHaveBeenCalledTimes(1)
+
+      // The minute after that first refresh (at t=300ms) is up at 60.3 s.
+      vi.advanceTimersByTime(30_300)
+      expect(refresh).toHaveBeenCalledTimes(2)
+    })
+
+    it("refreshes once more when the tab is shown, if a change came in meanwhile", async () => {
+      await live()
+      hidden = true
+      state.listeners[0].callback()
+      vi.advanceTimersByTime(300)
+      expect(refresh).toHaveBeenCalledTimes(1)
+
+      state.listeners[0].callback()
+      vi.advanceTimersByTime(300)
+      expect(refresh).toHaveBeenCalledTimes(1)
+
+      setHidden(false)
+      expect(refresh).toHaveBeenCalledTimes(2)
+
+      setHidden(true)
+      setHidden(false)
+      expect(refresh).toHaveBeenCalledTimes(2)
+    })
+
+    it.each([
+      ["dialog", "dialog"],
+      ["alertdialog", "alertdialog"],
+      ["menu", "menu"],
+    ])(
+      "waits while a %s is open and refreshes once it closes",
+      async (_, role) => {
+        await live()
+        const overlay = document.createElement("div")
+        overlay.setAttribute("role", role)
+        document.body.append(overlay)
+
+        state.listeners[0].callback()
+        vi.advanceTimersByTime(5000)
+        expect(refresh).not.toHaveBeenCalled()
+
+        overlay.remove()
+        vi.advanceTimersByTime(1000)
+        expect(refresh).toHaveBeenCalledTimes(1)
+      }
+    )
+
+    it("leaves the Board's behavior alone: without live, a hidden tab and an open dialog don't hold or throttle differently", async () => {
+      await mount()
+      const overlay = document.createElement("div")
+      overlay.setAttribute("role", "dialog")
+      document.body.append(overlay)
+
+      state.listeners[0].callback()
+      vi.advanceTimersByTime(300)
+      overlay.remove()
+
+      expect(refresh).toHaveBeenCalledTimes(1)
+    })
   })
 })

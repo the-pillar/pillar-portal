@@ -3,7 +3,19 @@ import "@testing-library/jest-dom/vitest"
 
 import { cleanup, render, screen, within } from "@testing-library/react"
 import axe from "axe-core"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
+
+// The tasks barrel (AdminHomeRows) reaches server code and env on import.
+vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }))
+vi.mock("@/lib/env.client", () => ({
+  clientEnv: { NEXT_PUBLIC_SITE_URL: "https://pillar.example" },
+}))
+vi.mock("@/lib/record-error-event", () => ({ recordErrorEvent: vi.fn() }))
+vi.mock("@/features/members/actions", () => ({}))
+vi.mock("@/features/tasks/actions", () => ({}))
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
+}))
 
 import { AdminHomeCards, type AdminHomeCard } from "./admin-home"
 import { AdminHomeSkeleton } from "./admin-home-skeleton"
@@ -277,5 +289,103 @@ describe("AdminHomeSkeleton", () => {
       "sr-only"
     )
     expect(await axeViolations(container)).toEqual([])
+  })
+})
+
+describe("AdminHomeCards' No reply yet card (Story 8.22)", () => {
+  const NO_REPLY_ROWS = [
+    {
+      id: "s1",
+      text: "Sam · Cartoonist · Draw the strip · 3 days",
+      reason: null,
+      href: "/dashboard/tasks/t1?from=%2Fadmin",
+      message: "📌 Draw the strip — Cartoonist: Sam",
+      copyLabel: "Draw the strip",
+    },
+    ...Array.from({ length: 6 }, (_, i) => ({
+      id: `s${i + 2}`,
+      text: `Lee · Layout Artist · Task ${i + 2} · today`,
+      reason: null,
+      href: `/dashboard/tasks/t${i + 2}?from=%2Fadmin`,
+      message: `📌 Task ${i + 2}`,
+      copyLabel: `Task ${i + 2}`,
+    })),
+  ]
+  const NO_REPLY: AdminHomeCard = {
+    id: "no-reply",
+    label: "No reply yet",
+    href: "/admin/tasks",
+    family: "neutral",
+    count: 7,
+    preview: { rows: NO_REPLY_ROWS },
+  }
+
+  it("heads 'No reply yet (n)', shows every row and ends in no link", async () => {
+    const { container } = render(<AdminHomeCards cards={[NO_REPLY]} />)
+
+    expect(
+      screen.getByRole("heading", { level: 3, name: "No reply yet (7)" })
+    ).toBeInTheDocument()
+    expect(previewRows()).toHaveLength(7)
+    // The only links are the rows' own, each to its task.
+    const links = screen.getAllByRole("link")
+    expect(links).toHaveLength(7)
+    expect(links[0]).toHaveAccessibleName(
+      "Sam · Cartoonist · Draw the strip · 3 days"
+    )
+    expect(links[0]).toHaveAttribute(
+      "href",
+      "/dashboard/tasks/t1?from=%2Fadmin"
+    )
+    expect(await axeViolations(container)).toEqual([])
+  })
+
+  it("gives each row its own Copy for Messenger, named for its task", () => {
+    render(<AdminHomeCards cards={[NO_REPLY]} />)
+
+    const buttons = screen.getAllByRole("button", {
+      name: /^Copy for Messenger: /,
+    })
+    expect(buttons).toHaveLength(7)
+    expect(buttons[0]).toHaveAccessibleName(
+      "Copy for Messenger: Draw the strip"
+    )
+    expect(within(previewRows()[0]).getByRole("button")).toHaveAccessibleName(
+      "Copy for Messenger: Draw the strip"
+    )
+  })
+
+  it("sits after Waiting for your review", () => {
+    render(
+      <AdminHomeCards
+        cards={[
+          {
+            id: "review-queue",
+            label: "Waiting for your review",
+            href: "/admin/tasks",
+            count: 1,
+          },
+          NO_REPLY,
+        ]}
+      />
+    )
+
+    const cards = cardItems()
+    expect(within(cards[0]).getByRole("link")).toHaveAccessibleName(
+      "Waiting for your review (1)"
+    )
+    expect(
+      within(cards[1]).getByRole("heading", { name: "No reply yet (7)" })
+    ).toBeInTheDocument()
+  })
+
+  it("is hidden at zero", () => {
+    render(
+      <AdminHomeCards
+        cards={[{ ...NO_REPLY, count: 0, preview: { rows: [] } }]}
+      />
+    )
+
+    expect(screen.queryByText(/No reply yet/)).toBeNull()
   })
 })

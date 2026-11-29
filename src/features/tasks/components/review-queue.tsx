@@ -1,7 +1,10 @@
+"use client"
+
 import type { ReviewQueueTask } from "../queries/review-queue"
 import { LinkRow } from "./link-row"
 import { TaskCard } from "./task-card"
 import { TaskReview } from "./task-review"
+import { useLiveQueue } from "./use-live-queue"
 
 // This queue lives on /admin/tasks, which Task detail returns to.
 const ADMIN_TASKS_HREF = "/admin/tasks"
@@ -15,7 +18,8 @@ const rowId = (taskId: string) => `review-row-${taskId}`
  * due first. Each row is the task's card, then (when a role's holder handed
  * links in) one block per role: its label over a link row for each link, so
  * the approver can check the work, then **Mark done** named for its task.
- * Send back with note stays on Task detail. With no rows the heading stays,
+ * Send back with note stays on Task detail. Rows stay in the order they
+ * first rendered, and a refresh adds new ones at the end (useLiveQueue). With no rows the heading stays,
  * without a count, over "Nothing waiting for review.".
  *
  * A reviewed row leaves the page, so focus moves to the next row, else the
@@ -30,6 +34,15 @@ export function ReviewQueue({
   tasks: ReviewQueueTask[]
   focusTargetId: string
 }) {
+  const queue = useLiveQueue({
+    items: tasks,
+    getId: (task) => task.id,
+    getTitle: (task) => task.title,
+    rowId: (task) => rowId(task.id),
+    headingId: HEADING_ID,
+  })
+  const rows = queue.items
+
   return (
     <section aria-labelledby={HEADING_ID} className="mt-6 max-w-2xl">
       <h2
@@ -41,14 +54,17 @@ export function ReviewQueue({
           ? `Waiting for your review (${tasks.length})`
           : "Waiting for your review"}
       </h2>
+      <p role="status" className="sr-only">
+        {queue.status}
+      </p>
       {tasks.length === 0 ? (
         <p className="mt-3 text-muted-foreground">
           Nothing waiting for review.
         </p>
       ) : (
         <ul className="mt-3 flex flex-col gap-3">
-          {tasks.map((task, index) => {
-            const neighbour = tasks[index + 1] ?? tasks[index - 1]
+          {rows.map((task, index) => {
+            const neighbour = rows[index + 1] ?? rows[index - 1]
             return (
               <li
                 key={task.id}

@@ -17,6 +17,9 @@ const {
   OnboardingChecklist,
   OnboardingTour,
   NewTaskTrigger,
+  TaskChangesRefresher,
+  HiddenTabCount,
+  recordCopiedTaskAction,
   recordOnboardingAction,
   getEmailQuotaStatus,
   QuotaMeter,
@@ -57,6 +60,9 @@ const {
   OnboardingChecklist: vi.fn(() => null),
   OnboardingTour: vi.fn(() => null),
   NewTaskTrigger: vi.fn(() => null),
+  TaskChangesRefresher: vi.fn(() => null),
+  HiddenTabCount: vi.fn(() => null),
+  recordCopiedTaskAction: vi.fn(),
   recordOnboardingAction: vi.fn(),
   getEmailQuotaStatus: vi.fn(),
   QuotaMeter: vi.fn(() => null),
@@ -71,6 +77,7 @@ vi.mock("@/features/members", () => ({
   countPendingApprovalsForViewer: countPending,
   OnboardingChecklist,
   OnboardingTour,
+  recordCopiedTaskAction,
   recordOnboardingAction,
 }))
 vi.mock("@/features/email", () => ({ getEmailQuotaStatus, QuotaMeter }))
@@ -78,6 +85,8 @@ vi.mock("@/features/tasks", () => ({
   canCreateTask,
   hasCreatedTaskForViewer: hasCreatedTask,
   NewTaskTrigger,
+  TaskChangesRefresher,
+  HiddenTabCount,
 }))
 
 vi.mock("../require-admin", () => ({ requireAdmin }))
@@ -195,6 +204,7 @@ describe("AdminHomePage", () => {
 
     expect(rendered.type).toBe(AdminHomeCards)
     expect(rendered.props).toEqual({
+      onCopied: recordCopiedTaskAction,
       cards: [
         {
           id: "pending-approvals",
@@ -250,6 +260,42 @@ describe("AdminHomePage", () => {
     await expect(AdminHomePage(search())).rejects.toBe(redirectError)
     for (const { count } of counts) expect(count).not.toHaveBeenCalled()
     expect(list.rows).not.toHaveBeenCalled()
+  })
+
+  it("keeps the cards current with a live refresher, and a hidden tab's title leads with the review count (Story 8.22)", async () => {
+    requireAdmin.mockResolvedValue({ role: "editorial_admin" })
+    counts[0].count.mockResolvedValue(0)
+    counts[1].count.mockResolvedValue(3)
+    list.rows.mockResolvedValue([])
+    const original = counts[1].id
+    counts[1].id = "review-queue"
+    try {
+      const body = await renderBody()
+      const children = body.props.children as Element[]
+      const refresher = children.find(
+        (child) => child?.type === TaskChangesRefresher
+      )
+      const count = children.find((child) => child?.type === HiddenTabCount)
+
+      expect(refresher?.props).toEqual({ live: true })
+      expect(count?.props).toEqual({ count: 3 })
+    } finally {
+      counts[1].id = original
+    }
+  })
+
+  it("gives the title a count of 0 when no review card is above 0", async () => {
+    requireAdmin.mockResolvedValue({ role: "editorial_admin" })
+    counts[0].count.mockResolvedValue(2)
+    counts[1].count.mockResolvedValue(0)
+    list.rows.mockResolvedValue([])
+
+    const body = await renderBody()
+    const children = body.props.children as Element[]
+
+    expect(
+      children.find((child) => child?.type === HiddenTabCount)?.props
+    ).toEqual({ count: 0 })
   })
 
   describe("onboarding (Story 8.9)", () => {
@@ -389,7 +435,8 @@ describe("AdminHomePage Email section (Story 4.2)", () => {
   const section = async () => {
     const body = await renderBody()
     const children = body.props.children as (Element | null)[]
-    return children[children.length - 1] as Element | null
+    // After the cards, the checklist and the tour.
+    return children[3] as Element | null
   }
 
   it("shows the meter under an Email heading, from the quota read", async () => {
