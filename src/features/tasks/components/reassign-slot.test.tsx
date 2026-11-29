@@ -153,6 +153,20 @@ function Page({
                 taskDueAt="2026-10-31T15:30:00+00:00"
                 taskReferenceUrls={[]}
                 taskDeliverables={[]}
+                taskSlots={[
+                  {
+                    id: SLOT_ID,
+                    role,
+                    memberName,
+                    state: "needs_reassignment",
+                  },
+                  {
+                    id: "other-slot",
+                    role: "writer",
+                    memberName: "Jomar",
+                    state: "on_it",
+                  },
+                ]}
                 slotId={SLOT_ID}
                 role={role}
                 memberId={memberId}
@@ -471,7 +485,7 @@ describe("ReassignSlot", () => {
     expect(confirm()).toBeDisabled()
   })
 
-  it("reassigns the slot to the chosen member with the version it was rendered from, closes, and toasts the name with Copy for Messenger for this slot's role", async () => {
+  it("reassigns the slot to the chosen member with the version it was rendered from, closes, and toasts the name with Copy for Messenger for the whole task", async () => {
     const user = userEvent.setup()
     reassignSlotAction.mockResolvedValue({
       ok: true,
@@ -502,7 +516,7 @@ describe("ReassignSlot", () => {
     await toastSuccess.mock.calls[0][1].action.onClick()
     // The task's title, this slot's role only, the due date in PHT, the link.
     expect(writeText).toHaveBeenCalledExactlyOnceWith(
-      `📌 Lay out the spread — Cartoonist · due Sat, Oct 31, 11:30 PM\nhttps://pillar.example/dashboard/tasks/${TASK_ID}`
+      `📌 Lay out the spread — Cartoonist: Head Cartoonist / Writer: Jomar · due Sat, Oct 31, 11:30 PM\nhttps://pillar.example/dashboard/tasks/${TASK_ID}`
     )
     expect(toastSuccess).toHaveBeenLastCalledWith(
       "Copied — paste it in Messenger."

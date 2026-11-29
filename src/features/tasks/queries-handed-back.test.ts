@@ -245,7 +245,31 @@ describe("getHandedBackQueue", () => {
   })
 
   it("keeps the tasks whose can_reassign is true, one row per slot in the read's order, with names, labels and reasons", async () => {
-    const { rpc, from, directoryCalls } = mockRead()
+    const { rpc, from, directoryCalls } = mockRead({
+      slots: [
+        {
+          id: S1,
+          task_id: T1,
+          role: "layout_artist",
+          member_id: LAYOUT,
+          state: "needs_reassignment",
+        },
+        {
+          id: S2,
+          task_id: T1,
+          role: "cartoonist",
+          member_id: WRITER,
+          state: "needs_reassignment",
+        },
+        {
+          id: S4,
+          task_id: T3,
+          role: "cartoonist",
+          member_id: GONE,
+          state: "needs_reassignment",
+        },
+      ],
+    })
 
     const queue = await getHandedBackQueue()
 
@@ -255,12 +279,12 @@ describe("getHandedBackQueue", () => {
     // The whole directory, never an .in() list of ids that could outgrow a URL.
     expect(directoryCalls).toEqual([{ method: "select", args: ["id, name"] }])
     // The reasons came embedded: no read of their own, no slot ids in a URL.
-    // The deliverable links of those tasks came back empty, so their slots
-    // weren't read at all.
+    // The kept tasks' every slot is read for the Messenger names.
     expect(from.mock.calls.map(([table]) => table)).toEqual([
       "tasks",
       "member_directory",
       "task_deliverable_links",
+      "task_assignments",
     ])
     expect(queue).toEqual([
       {
@@ -271,6 +295,20 @@ describe("getHandedBackQueue", () => {
         dueAt: "2099-01-01T00:00:00+00:00",
         referenceUrls: [],
         deliverables: [],
+        taskSlots: [
+          {
+            id: S1,
+            role: "layout_artist",
+            memberName: "Sam Layout",
+            state: "needs_reassignment",
+          },
+          {
+            id: S2,
+            role: "cartoonist",
+            memberName: "Olive Writer",
+            state: "needs_reassignment",
+          },
+        ],
         role: "layout_artist",
         roleLabel: "Layout Artist",
         memberId: LAYOUT,
@@ -285,6 +323,20 @@ describe("getHandedBackQueue", () => {
         dueAt: "2099-01-01T00:00:00+00:00",
         referenceUrls: [],
         deliverables: [],
+        taskSlots: [
+          {
+            id: S1,
+            role: "layout_artist",
+            memberName: "Sam Layout",
+            state: "needs_reassignment",
+          },
+          {
+            id: S2,
+            role: "cartoonist",
+            memberName: "Olive Writer",
+            state: "needs_reassignment",
+          },
+        ],
         role: "cartoonist",
         roleLabel: "Cartoonist",
         memberId: WRITER,
@@ -300,6 +352,14 @@ describe("getHandedBackQueue", () => {
         dueAt: "2099-01-03T00:00:00+00:00",
         referenceUrls: [],
         deliverables: [],
+        taskSlots: [
+          {
+            id: S4,
+            role: "cartoonist",
+            memberName: null,
+            state: "needs_reassignment",
+          },
+        ],
         role: "cartoonist",
         roleLabel: "Cartoonist",
         memberId: GONE,
@@ -310,7 +370,7 @@ describe("getHandedBackQueue", () => {
     ])
   })
 
-  it("gives each row its task's every deliverable link by role, reading the task's slots only once a link came back", async () => {
+  it("gives each row its task's every deliverable link by role, reading every kept task's slots", async () => {
     const { slotCalls } = mockRead({
       links: [
         {
@@ -331,15 +391,36 @@ describe("getHandedBackQueue", () => {
         },
       ],
       slots: [
-        { id: S5, task_id: T1, role: "layout_artist" },
-        { id: S1, task_id: T1, role: "layout_artist" },
-        { id: S2, task_id: T1, role: "cartoonist" },
+        {
+          id: S5,
+          task_id: T1,
+          role: "layout_artist",
+          member_id: WRITER,
+          state: "on_it",
+        },
+        {
+          id: S1,
+          task_id: T1,
+          role: "layout_artist",
+          member_id: LAYOUT,
+          state: "needs_reassignment",
+        },
+        {
+          id: S2,
+          task_id: T1,
+          role: "cartoonist",
+          member_id: WRITER,
+          state: "needs_reassignment",
+        },
       ],
     })
 
     const queue = await getHandedBackQueue()
 
-    expect(slotCalls).toContainEqual({ method: "in", args: ["task_id", [T1]] })
+    expect(slotCalls).toContainEqual({
+      method: "in",
+      args: ["task_id", [T1, T3]],
+    })
     const expected = [
       {
         role: "layout_artist",

@@ -82,6 +82,7 @@ export function HandedBackQueue({
                   taskDueAt={slot.dueAt}
                   taskReferenceUrls={slot.referenceUrls}
                   taskDeliverables={slot.deliverables}
+                  taskSlots={slot.taskSlots}
                   slotId={slot.slotId}
                   role={slot.role}
                   memberId={slot.memberId}

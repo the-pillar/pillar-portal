@@ -84,7 +84,12 @@ export const IOS_SKIP_SETTING: Record<InAppApp, string | null> = {
 
 // EXPERIENCE.md's in-app browser copy (first draft where the story says so).
 export const IN_APP_COPY = {
-  lead: "To sign in with Google, open this page in your browser.",
+  headingIos: "Open this in Safari",
+  headingBrowser: "Open this in your browser",
+  leadIos: (appName: string) =>
+    `${appName} opened this link in its own browser. Open it in Safari to see your task — if you've signed in there before, you'll go straight in.`,
+  leadBrowser: (appName: string) =>
+    `${appName} opened this link in its own browser, where Google sign-in doesn't work. Open it in your browser to see your task.`,
   open: "Open in your browser",
   menuHint: "Or open the ⋯ menu and choose to open this page in your browser.",
   copyLink: "Copy link",
@@ -92,3 +97,23 @@ export const IN_APP_COPY = {
   linkToCopy: "Link to copy",
   skipNextTime: (setting: string) => `Skip this next time: ${setting}.`,
 } as const
+
+const APP_NAME: Record<InAppApp, string> = {
+  messenger: "Messenger",
+  facebook: "Facebook",
+}
+
+/** The notice's heading; it replaces "Sign in" inside an in-app browser. */
+export function inAppHeading(browser: InAppBrowser): string {
+  return browser.platform === "ios"
+    ? IN_APP_COPY.headingIos
+    : IN_APP_COPY.headingBrowser
+}
+
+/** The notice's lead, naming the app that opened the link. */
+export function inAppLead(browser: InAppBrowser): string {
+  const name = APP_NAME[browser.app]
+  return browser.platform === "ios"
+    ? IN_APP_COPY.leadIos(name)
+    : IN_APP_COPY.leadBrowser(name)
+}

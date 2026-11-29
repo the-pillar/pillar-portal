@@ -89,6 +89,14 @@ const RENAMED: HandedBackSlot = {
   dueAt: "2026-10-31T15:30:00+00:00",
   referenceUrls: [],
   deliverables: [],
+  taskSlots: [
+    {
+      id: "00000000-0000-4000-8000-000000000031",
+      role: "cartoonist",
+      memberName: "Editor-in-Chief",
+      state: "needs_reassignment",
+    },
+  ],
   role: "cartoonist",
   roleLabel: "Cartoonist",
   memberId: EIC.id,
@@ -104,6 +112,14 @@ const NEXT_WEEK: HandedBackSlot = {
   dueAt: "2026-11-09T01:00:00+00:00",
   referenceUrls: [],
   deliverables: [],
+  taskSlots: [
+    {
+      id: "00000000-0000-4000-8000-000000000032",
+      role: "layout_artist",
+      memberName: "Staff Layout Artist",
+      state: "needs_reassignment",
+    },
+  ],
   role: "layout_artist",
   roleLabel: "Layout Artist",
   memberId: STAFF_LAYOUT.id,

@@ -95,6 +95,10 @@ const UA = {
     "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1",
   messengerIos:
     "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [FBAN/MessengerLiteForiOS;FBAV/466.0.0.36.106;FBDV/iPhone14,5;FBMD/iPhone;FBSN/iOS;FBSV/17.5.1]",
+  messengerAndroid:
+    "Mozilla/5.0 (Linux; Android 14; SM-S918B Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/128.0.6613.127 Mobile Safari/537.36 [FB_IAB/Orca-Android;FBAV/479.0.0.51.64;]",
+  facebookIos:
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [FBAN/FBIOS;FBAV/466.0.0.36.106;FBDV/iPhone14,5;FBMD/iPhone;FBSN/iOS;FBSV/17.5.1]",
   facebookAndroid:
     "Mozilla/5.0 (Linux; Android 14; SM-S918B Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/128.0.6613.127 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/479.0.0.51.64;]",
   facebookOther:
@@ -428,15 +432,18 @@ describe("LoginPage, a member who isn't active", () => {
 
 describe("LoginPage inside an in-app browser", () => {
   it("on Android, hands off to the default browser with the full /login?next= URL, and the ⋯ menu line", async () => {
-    request.userAgent = UA.facebookAndroid
+    request.userAgent = UA.messengerAndroid
     const { container } = await renderLoginPage({
       personas: undefined,
       searchParams: { next: "/dashboard/tasks/X", error: "sign-in" },
     })
 
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      "Open this in your browser"
+    )
     expect(
       screen.getByText(
-        "To sign in with Google, open this page in your browser."
+        "Messenger opened this link in its own browser, where Google sign-in doesn't work. Open it in your browser to see your task."
       )
     ).toBeInTheDocument()
     expect(
@@ -465,6 +472,15 @@ describe("LoginPage inside an in-app browser", () => {
       searchParams: { next: "/dashboard/tasks/X" },
     })
 
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      "Open this in Safari"
+    )
+    expect(screen.queryByText("Sign in")).not.toBeInTheDocument()
+    expect(
+      screen.getByText(
+        "Messenger opened this link in its own browser. Open it in Safari to see your task — if you've signed in there before, you'll go straight in."
+      )
+    ).toBeInTheDocument()
     // The real-iPhone check found the x-safari- hand-off does nothing.
     expect(
       screen.queryByRole("link", { name: "Open in your browser" })
@@ -486,6 +502,28 @@ describe("LoginPage inside an in-app browser", () => {
       "checked:/dashboard/tasks/X"
     )
     expect(await axeViolations(container)).toEqual([])
+  })
+
+  it("names Facebook when Facebook opened the link on an iPhone", async () => {
+    request.userAgent = UA.facebookIos
+    await renderLoginPage({ personas: undefined })
+
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      "Open this in Safari"
+    )
+    expect(screen.getByText(/^Facebook opened this link/)).toBeInTheDocument()
+  })
+
+  it("titles the page with the notice's heading", async () => {
+    getCurrentMember.mockResolvedValue(null)
+    request.userAgent = UA.messengerIos
+    await expect(generateMetadata()).resolves.toEqual({
+      title: "Open this in Safari",
+    })
+    request.userAgent = UA.messengerAndroid
+    await expect(generateMetadata()).resolves.toEqual({
+      title: "Open this in your browser",
+    })
   })
 
   it("on an unknown platform, shows the ⋯ menu line and Copy link, with no hand-off", async () => {

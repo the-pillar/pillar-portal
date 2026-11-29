@@ -6,6 +6,8 @@ import {
   IOS_MENU_STEPS,
   IOS_SAFARI_HANDOFF,
   IOS_SKIP_SETTING,
+  inAppHeading,
+  inAppLead,
   type InAppBrowser,
 } from "../in-app-browser"
 import { CopyLinkButton } from "./copy-link-button"
@@ -38,24 +40,29 @@ export function InAppBrowserNotice({
   const skipSetting = platform === "ios" ? IOS_SKIP_SETTING[app] : null
 
   return (
-    <div className="mt-2 flex flex-col gap-4">
-      <p>{IN_APP_COPY.lead}</p>
-      {openHref !== null && (
-        <Button asChild className="min-h-11 w-full text-base">
-          <a href={openHref}>{IN_APP_COPY.open}</a>
-        </Button>
-      )}
-      {platform === "ios" ? (
-        <ol className="list-decimal space-y-1 pl-6">
-          {IOS_MENU_STEPS[app].map((step) => (
-            <li key={step}>{step}</li>
-          ))}
-        </ol>
-      ) : (
-        <p className="text-muted-foreground">{IN_APP_COPY.menuHint}</p>
-      )}
-      {platform !== "android" && <CopyLinkButton url={loginUrl} />}
-      {skipSetting !== null && <p>{IN_APP_COPY.skipNextTime(skipSetting)}</p>}
-    </div>
+    <>
+      <h1 className="font-heading text-heading text-navy">
+        {inAppHeading(browser)}
+      </h1>
+      <div className="mt-2 flex flex-col gap-4">
+        <p>{inAppLead(browser)}</p>
+        {openHref !== null && (
+          <Button asChild className="min-h-11 w-full text-base">
+            <a href={openHref}>{IN_APP_COPY.open}</a>
+          </Button>
+        )}
+        {platform === "ios" ? (
+          <ol className="list-decimal space-y-1 pl-6">
+            {IOS_MENU_STEPS[app].map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+        ) : (
+          <p className="text-muted-foreground">{IN_APP_COPY.menuHint}</p>
+        )}
+        {platform !== "android" && <CopyLinkButton url={loginUrl} />}
+        {skipSetting !== null && <p>{IN_APP_COPY.skipNextTime(skipSetting)}</p>}
+      </div>
+    </>
   )
 }

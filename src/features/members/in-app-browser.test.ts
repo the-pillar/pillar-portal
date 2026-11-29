@@ -4,6 +4,8 @@ import {
   detectInAppBrowser,
   handoffUrl,
   IN_APP_COPY,
+  inAppHeading,
+  inAppLead,
   IOS_MENU_STEPS,
   IOS_SAFARI_HANDOFF,
   IOS_SKIP_SETTING,
@@ -119,8 +121,20 @@ describe("the iPhone check's constants", () => {
   })
 
   it("use EXPERIENCE.md's copy", () => {
-    expect(IN_APP_COPY.lead).toBe(
-      "To sign in with Google, open this page in your browser."
+    expect(inAppHeading({ app: "messenger", platform: "ios" })).toBe(
+      "Open this in Safari"
+    )
+    expect(inAppHeading({ app: "messenger", platform: "other" })).toBe(
+      "Open this in your browser"
+    )
+    expect(inAppLead({ app: "messenger", platform: "ios" })).toBe(
+      "Messenger opened this link in its own browser. Open it in Safari to see your task — if you've signed in there before, you'll go straight in."
+    )
+    expect(inAppLead({ app: "facebook", platform: "ios" })).toMatch(
+      /^Facebook opened this link in its own browser\./
+    )
+    expect(inAppLead({ app: "messenger", platform: "android" })).toBe(
+      "Messenger opened this link in its own browser, where Google sign-in doesn't work. Open it in your browser to see your task."
     )
     expect(IN_APP_COPY.open).toBe("Open in your browser")
     expect(IN_APP_COPY.menuHint).toBe(
