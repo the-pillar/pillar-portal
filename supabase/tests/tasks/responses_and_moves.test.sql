@@ -493,9 +493,9 @@ select throws_ok(
 select throws_ok(
   $$ select pg_temp.move_as(
        '00000000-0000-4000-a000-000000000003',
-       '00000000-0000-4000-b000-000000000001', 'doing') $$,
+       '00000000-0000-4000-b000-000000000001', 'for_review') $$,
   'P0001', 'tasks.not_allowed',
-  'a non-assignee can''t move to_do -> doing'
+  'a non-assignee can''t move doing -> for_review'
 );
 
 select throws_ok(
@@ -503,22 +503,22 @@ select throws_ok(
        '00000000-0000-4000-a000-000000000002',
        '00000000-0000-4000-b000-000000000001', 'done') $$,
   'P0001', 'tasks.not_allowed',
-  'nobody moves to_do -> done, not even an on-it assignee'
+  'nobody moves doing -> done, not even an on-it assignee'
 );
 
 select throws_ok(
   $$ select pg_temp.move_as(
        '00000000-0000-4000-a000-000000000002',
-       '00000000-0000-4000-b000-000000000001', 'to_do') $$,
+       '00000000-0000-4000-b000-000000000001', 'doing') $$,
   'P0001', 'tasks.not_allowed',
-  'a same-column move is refused'
+  'a same-column move is refused (I''m on it already moved b01 to doing)'
 );
 
 select lives_ok(
   $$ select pg_temp.move_as(
        '00000000-0000-4000-a000-000000000002',
        '00000000-0000-4000-b000-000000000001', 'for_review') $$,
-  'an on-it assignee moves to_do -> for_review'
+  'an on-it assignee moves doing -> for_review'
 );
 
 select lives_ok(
@@ -538,9 +538,10 @@ select results_eq(
 select bag_eq(
   $$ select entity_type, action, actor_id from public.activity
      where entity_id = '00000000-0000-4000-b000-000000000001' $$,
-  $$ values ('task', 'moved_to_for_review', '00000000-0000-4000-a000-000000000002'::uuid),
+  $$ values ('task', 'moved_to_doing', '00000000-0000-4000-a000-000000000002'::uuid),
+            ('task', 'moved_to_for_review', '00000000-0000-4000-a000-000000000002'::uuid),
             ('task', 'moved_to_to_do', '00000000-0000-4000-a000-000000000002'::uuid) $$,
-  'each move logs one activity row for the task'
+  'I''m on it and each move log one activity row for the task'
 );
 
 -- No move reaches done (tasks_approver_review deleted the prototype edge):

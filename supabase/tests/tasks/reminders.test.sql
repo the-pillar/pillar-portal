@@ -18,7 +18,7 @@ begin;
 set local role postgres;
 set local search_path = "$user", public, extensions;
 
-select plan(24);
+select plan(27);
 
 -- Fixtures.
 
@@ -97,6 +97,8 @@ select pg_temp.new_task('00000000-0000-4000-a100-000000000005', '2026-12-02T08:0
 select pg_temp.new_task('00000000-0000-4000-a100-000000000006', '2026-12-02T08:00:00+08');
 select pg_temp.new_task('00000000-0000-4000-a100-000000000007', '2026-12-02T08:00:00+08');
 select pg_temp.new_task('00000000-0000-4000-a100-000000000008', '2026-12-02T07:00:00+08');
+select pg_temp.new_task('00000000-0000-4000-a100-000000000009', '2026-12-02T07:00:00+08', 'for_review');
+select pg_temp.new_task('00000000-0000-4000-a100-00000000000a', '2026-12-02T07:00:00+08', 'doing');
 
 select pg_temp.new_slot('00000000-0000-4000-a100-000000000001', '00000000-0000-4000-a000-0000000000d4', 'layout_artist');
 select pg_temp.new_slot('00000000-0000-4000-a100-000000000002', '00000000-0000-4000-a000-0000000000d4', 'layout_artist');
@@ -107,6 +109,9 @@ select pg_temp.new_slot('00000000-0000-4000-a100-000000000005', '00000000-0000-4
 select pg_temp.new_slot('00000000-0000-4000-a100-000000000006', '00000000-0000-4000-a000-0000000000d4', 'layout_artist', 'needs_reassignment');
 select pg_temp.new_slot('00000000-0000-4000-a100-000000000007', '00000000-0000-4000-a000-0000000000d3', 'layout_artist');
 select pg_temp.new_slot('00000000-0000-4000-a100-000000000007', '00000000-0000-4000-a000-0000000000d1', 'writer');
+-- 9: For Review (out). a: Doing (in).
+select pg_temp.new_slot('00000000-0000-4000-a100-000000000009', '00000000-0000-4000-a000-0000000000d4', 'layout_artist');
+select pg_temp.new_slot('00000000-0000-4000-a100-00000000000a', '00000000-0000-4000-a000-0000000000d4', 'layout_artist');
 -- 8: two slots, one member.
 select pg_temp.new_slot('00000000-0000-4000-a100-000000000008', '00000000-0000-4000-a000-0000000000d4', 'writer', 'awaiting_response');
 select pg_temp.new_slot('00000000-0000-4000-a100-000000000008', '00000000-0000-4000-a000-0000000000d4', 'layout_artist');
@@ -122,8 +127,20 @@ select results_eq(
              '00000000-0000-4000-a000-0000000000d4', array['layout_artist']),
             ('00000000-0000-4000-a100-000000000008',
              '00000000-0000-4000-a000-0000000000d4',
-             array['layout_artist', 'writer']) $$,
+             array['layout_artist', 'writer']),
+            ('00000000-0000-4000-a100-00000000000a',
+             '00000000-0000-4000-a000-0000000000d4', array['layout_artist']) $$,
   'due 08:59 tomorrow is in; 09:00 tomorrow, past, Done, deleted, handed-back and inactive-member slots are out; two slots make one row with both roles');
+
+select is(
+  (select count(*)::int from private.tasks_due_for_reminder('2026-12-01T09:30:00+08')
+   where task_id = '00000000-0000-4000-a100-000000000009'),
+  0, 'a For Review task is out: its work is already handed in');
+
+select is(
+  (select count(*)::int from private.tasks_due_for_reminder('2026-12-01T09:30:00+08')
+   where task_id = '00000000-0000-4000-a100-00000000000a'),
+  1, 'a Doing task is in');
 
 select is(
   (select count(*)::int from private.tasks_due_for_reminder('2026-12-01T09:30:00+08')
@@ -148,7 +165,7 @@ insert into soon values (
   (date_trunc('day', now() at time zone 'Asia/Manila') + interval '1 day 8 hours 30 minutes')
     at time zone 'Asia/Manila');
 
-select pg_temp.new_task('00000000-0000-4000-a100-0000000000a1', (select due from soon));
+select pg_temp.new_task('00000000-0000-4000-a100-0000000000a1', (select due from soon), 'doing');
 select pg_temp.new_slot('00000000-0000-4000-a100-0000000000a1', '00000000-0000-4000-a000-0000000000d4', 'writer', 'awaiting_response');
 select pg_temp.new_slot('00000000-0000-4000-a100-0000000000a1', '00000000-0000-4000-a000-0000000000d4', 'layout_artist');
 select pg_temp.new_slot('00000000-0000-4000-a100-0000000000a1', '00000000-0000-4000-a000-0000000000d5', 'cartoonist');
@@ -227,6 +244,15 @@ where id = '00000000-0000-4000-a100-0000000000a1';
 select is(
   pg_temp.check_of('00000000-0000-4000-a000-0000000000d4'),
   null, 'a fresh reminder passes the send check');
+
+update public.tasks set "column" = 'for_review'
+where id = '00000000-0000-4000-a100-0000000000a1';
+select is(
+  pg_temp.check_of('00000000-0000-4000-a000-0000000000d4'),
+  'reminder.for_review',
+  'a reminder queued while Doing is dropped as reminder.for_review once the task is in For Review');
+update public.tasks set "column" = 'doing'
+where id = '00000000-0000-4000-a100-0000000000a1';
 
 update public.task_assignments set state = 'needs_reassignment'
 where task_id = '00000000-0000-4000-a100-0000000000a1'

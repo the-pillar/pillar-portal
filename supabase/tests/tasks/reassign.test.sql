@@ -63,7 +63,7 @@ language sql as $$
           p_desk, '2026-11-01T00:00:00+08', 'https://example.com/fixture',
           p_column,
           case when p_column = 'done' then '2026-10-02T09:00:00+08'::timestamptz end,
-          '00000000-0000-4000-a000-000000000004',
+          '00000000-0000-4000-a000-000000000014',
           '2026-10-01T00:00:00+08', '2026-10-01T00:00:00+08')
 $$;
 
@@ -104,6 +104,10 @@ select pg_temp.new_member('00000000-0000-4000-a000-000000000012', 'ra-staff-2@ex
 select pg_temp.new_member('00000000-0000-4000-a000-000000000013', 'ra-deactivated@example.com', 'staff_photojournalist');
 update public.members set deactivated_at = now()
 where id = '00000000-0000-4000-a000-000000000013';
+
+-- The fixture tasks' creator, who calls nothing: a creator approves their own
+-- task (is_task_approver), so a caller must not be one.
+select pg_temp.new_member('00000000-0000-4000-a000-000000000014', 'ra-creator@example.com', 'finance_manager');
 
 -- The counts' members, holding no other fixture slot: k1 and k2 staff
 -- writers, k3 a deactivated staff photojournalist, k4 a staff writer with no

@@ -59,18 +59,22 @@ select pg_temp.new_member('00000000-0000-4000-e000-000000000003', 'as-deactivate
 select pg_temp.new_member('00000000-0000-4000-e000-000000000004', 'as-staff@example.com', 'staff_layout_artist');
 select pg_temp.new_member('00000000-0000-4000-e000-000000000005', 'as-admin@example.com', 'sports_editor');
 select pg_temp.new_member('00000000-0000-4000-e000-000000000006', 'as-head@example.com', 'head_layout_artist');
+-- e..07 the active admin (Finance Manager) who created the fixture tasks: a
+-- creator approves their own task, so they call nothing and head nothing.
+select pg_temp.new_member('00000000-0000-4000-e000-000000000007', 'as-creator@example.com', 'finance_manager');
 
 update public.members set declined_at = now()
 where id = '00000000-0000-4000-e000-000000000002';
 update public.members set deactivated_at = now()
 where id = '00000000-0000-4000-e000-000000000003';
 
--- A Layout task in To Do, created by the admin, with slots for every caller
+-- A Layout task in To Do, created by e..07 (an active admin who is no
+-- caller), with slots for every caller
 -- but the admin and the head, a hand-back reason, and its activity.
 insert into public.tasks (id, title, owning_desk_id, due_at, created_by)
 values ('00000000-0000-4000-e100-000000000001', 'Account states fixture',
         'layout', '2026-11-01T00:00:00+08',
-        '00000000-0000-4000-e000-000000000005');
+        '00000000-0000-4000-e000-000000000007');
 
 -- s01 pending's, s02 declined's, s03 deactivated's On it, s04 staff's
 -- awaiting, s05 staff's On it, s06 deactivated's handed back (with a reason)
@@ -89,15 +93,15 @@ values ('00000000-0000-4000-e200-000000000006', 'Graduated');
 insert into public.tasks (id, title, owning_desk_id, due_at, created_by, "column", done_at)
 values
   ('00000000-0000-4000-e100-000000000002', 'Account states review fixture',
-   'layout', '2026-11-01T00:00:00+08', '00000000-0000-4000-e000-000000000005',
+   'layout', '2026-11-01T00:00:00+08', '00000000-0000-4000-e000-000000000007',
    'for_review', null),
   ('00000000-0000-4000-e100-000000000003', 'Account states reopen fixture',
-   'layout', '2026-11-01T00:00:00+08', '00000000-0000-4000-e000-000000000005',
+   'layout', '2026-11-01T00:00:00+08', '00000000-0000-4000-e000-000000000007',
    'done', now());
 
 insert into public.activity (op_id, entity_type, entity_id, actor_id, action)
 values (gen_random_uuid(), 'task', '00000000-0000-4000-e100-000000000001',
-        '00000000-0000-4000-e000-000000000005', 'created');
+        '00000000-0000-4000-e000-000000000007', 'created');
 
 -- The caller matrix.
 --
