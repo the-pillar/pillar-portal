@@ -72,16 +72,13 @@ describe("AdminShell", () => {
     expect(banner.querySelector(".max-w-\\[1440px\\]")).not.toBeNull()
   })
 
-  it("marks the Members link in both navs as the tour's target, and the avatar as My dashboard", () => {
+  it("marks the Members link in both navs as the tour's target", () => {
     renderShell()
 
     const members = document.querySelectorAll('a[data-tour="members"]')
     expect(
       Array.from(members).map((link) => link.getAttribute("href"))
     ).toEqual(["/admin/members", "/admin/members"])
-    expect(
-      screen.getByRole("button", { name: "Head Layout Artist, account" })
-    ).toHaveAttribute("data-tour", "my-dashboard")
   })
 
   it("adds Show the tour again to the avatar menu from the onboarding prop", async () => {
@@ -109,7 +106,7 @@ describe("AdminShell", () => {
     ).toHaveAttribute("href", "/admin")
   })
 
-  it("renders Home, Tasks then Members in the sidebar nav, Tasks current on /admin/tasks", () => {
+  it("renders Home, Board, Tasks then Members in the sidebar nav, Tasks current on /admin/tasks", () => {
     renderShell()
     const nav = screen.getByRole("navigation", { name: "Admin" })
     const links = within(nav).getAllByRole("link")
@@ -119,12 +116,14 @@ describe("AdminShell", () => {
       links.map((link) => [link.textContent, link.getAttribute("href")])
     ).toEqual([
       ["Home", "/admin"],
+      ["Board", "/dashboard?view=board"],
       ["Tasks", "/admin/tasks"],
       ["Members", "/admin/members"],
     ])
     expect(links[0]).not.toHaveAttribute("aria-current")
-    expect(links[1]).toHaveAttribute("aria-current", "page")
-    expect(links[2]).not.toHaveAttribute("aria-current")
+    expect(links[1]).not.toHaveAttribute("aria-current")
+    expect(links[2]).toHaveAttribute("aria-current", "page")
+    expect(links[3]).not.toHaveAttribute("aria-current")
   })
 
   it.each([
@@ -140,7 +139,7 @@ describe("AdminShell", () => {
 
       for (const navName of ["Admin", "Admin areas"]) {
         const nav = screen.getByRole("navigation", { name: navName })
-        for (const name of ["Home", "Tasks", "Members"]) {
+        for (const name of ["Home", "Board", "Tasks", "Members"]) {
           const link = within(nav).getByRole("link", { name })
           if (name === current) {
             expect(link).toHaveAttribute("aria-current", "page")
@@ -164,7 +163,7 @@ describe("AdminShell", () => {
       within(tabs)
         .getAllByRole("link")
         .map((link) => link.textContent)
-    ).toEqual(["Home", "Tasks", "Members"])
+    ).toEqual(["Home", "Board", "Tasks", "Members"])
     // The avatar menu's trigger is the header's only button.
     expect(
       within(header)

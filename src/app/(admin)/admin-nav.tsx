@@ -15,13 +15,22 @@ export type AdminNavLink = {
 // EXPERIENCE.md's order is Home · Tasks · Reports · Recruitment · Members.
 // Tasks came first (spec-1-5-admin-task-creation.md), Members with Story 2.2
 // and Home with Story 2.3; Reports and Recruitment arrive between Tasks and
-// Members in Epics 6–7. The sidebar and the tab row (admin-tabs.tsx) both
-// list these.
+// Members in Epics 6–7. Board (Story 8.21) goes back to the member views, so
+// it sits after Home and is never current on an admin page. The sidebar and
+// the tab row (admin-tabs.tsx) both list these.
 export const ADMIN_NAV_LINKS: readonly AdminNavLink[] = [
   { label: "Home", href: "/admin", exact: true },
+  { label: "Board", href: "/dashboard?view=board" },
   { label: "Tasks", href: "/admin/tasks" },
   { label: "Members", href: "/admin/members" },
 ]
+
+/** The `data-tour` name the onboarding tour finds a link by, if it has one. */
+export function adminLinkTourName(link: AdminNavLink): string | undefined {
+  if (link.href === "/admin/members") return "members"
+  if (link.href === "/dashboard?view=board") return "board"
+  return undefined
+}
 
 /**
  * Whether `link` is the current admin area: its own path, or (unless
@@ -58,7 +67,7 @@ export function AdminNavLinks() {
             key={link.href}
             href={link.href}
             aria-current={current ? "page" : undefined}
-            data-tour={link.href === "/admin/members" ? "members" : undefined}
+            data-tour={adminLinkTourName(link)}
             className={cn(
               "flex min-h-11 items-center rounded-md px-3 py-2 text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
               current && "bg-navy text-white hover:bg-navy"

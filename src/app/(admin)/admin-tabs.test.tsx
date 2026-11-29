@@ -34,7 +34,7 @@ afterEach(() => {
 })
 
 describe("AdminTabs", () => {
-  it("is an Admin areas nav, hidden from lg, reading Home · Tasks · Members", async () => {
+  it("is an Admin areas nav, hidden from lg, reading Home · Board · Tasks · Members", async () => {
     const { container } = render(<AdminTabs />)
 
     expect(row()).toHaveClass("lg:hidden")
@@ -44,6 +44,7 @@ describe("AdminTabs", () => {
         .map((link) => [link.textContent, link.getAttribute("href")])
     ).toEqual([
       ["Home", "/admin"],
+      ["Board", "/dashboard?view=board"],
       ["Tasks", "/admin/tasks"],
       ["Members", "/admin/members"],
     ])
@@ -90,7 +91,7 @@ describe("AdminTabs", () => {
     usePathname.mockReturnValue(pathname)
     render(<AdminTabs />)
 
-    for (const name of ["Home", "Tasks", "Members"]) {
+    for (const name of ["Home", "Board", "Tasks", "Members"]) {
       if (name === current) {
         expect(tab(name)).toHaveAttribute("aria-current", "page")
         expect(tab(name)).toHaveClass("bg-white", "text-navy")
@@ -99,6 +100,14 @@ describe("AdminTabs", () => {
         expect(tab(name)).toHaveClass("text-tab-idle-on-navy")
       }
     }
+  })
+
+  it("never marks Board current, and marks it as the tour's Board target", () => {
+    usePathname.mockReturnValue("/dashboard")
+    render(<AdminTabs />)
+
+    expect(tab("Board")).not.toHaveAttribute("aria-current")
+    expect(tab("Board")).toHaveAttribute("data-tour", "board")
   })
 
   it("marks no tab on a path outside the three", () => {

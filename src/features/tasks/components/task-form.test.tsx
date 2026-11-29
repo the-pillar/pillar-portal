@@ -772,6 +772,66 @@ describe("TaskForm in edit mode", () => {
     expect(save()).toBeDisabled()
   })
 
+  it("goes straight to Task detail from Cancel when nothing changed", async () => {
+    const user = userEvent.setup()
+    render(<EditPage />)
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }))
+
+    expect(push).toHaveBeenCalledExactlyOnceWith(`/dashboard/tasks/${TASK_ID}`)
+    expect(screen.queryByRole("alertdialog")).toBeNull()
+  })
+
+  it("asks before Cancel throws changes away: Keep editing stays, Discard changes leaves", async () => {
+    const user = userEvent.setup()
+    render(<EditPage />)
+    await user.type(screen.getByLabelText("Title"), " v2")
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }))
+
+    const dialog = await screen.findByRole("alertdialog", {
+      name: "Discard your changes?",
+    })
+    expect(push).not.toHaveBeenCalled()
+    const keep = within(dialog).getByRole("button", { name: "Keep editing" })
+    expect(keep).toHaveFocus()
+    expect(keep).toHaveAttribute("data-variant", "default")
+
+    await user.click(keep)
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
+    expect(push).not.toHaveBeenCalled()
+    expect(screen.getByLabelText("Title")).toHaveValue("Lay out the spread v2")
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }))
+    await user.click(
+      await screen.findByRole("button", { name: "Discard changes" })
+    )
+    expect(push).toHaveBeenCalledExactlyOnceWith(`/dashboard/tasks/${TASK_ID}`)
+  })
+
+  it("guards a reload with beforeunload only while the edit form is dirty", async () => {
+    const user = userEvent.setup()
+    render(<EditPage />)
+    const fire = () => {
+      const event = new Event("beforeunload", { cancelable: true })
+      window.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+
+    expect(fire()).toBe(false)
+    await user.type(screen.getByLabelText("Title"), " v2")
+    expect(fire()).toBe(true)
+    await user.clear(screen.getByLabelText("Title"))
+    await user.type(screen.getByLabelText("Title"), "Lay out the spread")
+    expect(fire()).toBe(false)
+  })
+
+  it("offers no Cancel when creating", () => {
+    renderForm()
+
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull()
+  })
+
   it("calls onCopied when the saved toast's Copy for Messenger worked", async () => {
     updateTaskAction.mockResolvedValue({
       ok: true,

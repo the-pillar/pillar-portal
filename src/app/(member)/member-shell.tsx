@@ -5,7 +5,7 @@ import { DashboardTabs } from "./dashboard-tabs"
 
 /**
  * The member layout's chrome: the app header with the avatar menu and, from
- * `md`, the view tabs; below `md` the tabs are the bottom tab bar after the
+ * `md`, the view tabs (Tasks too, for an admin); below `md` the tabs are the bottom tab bar after the
  * page. The page sits in a single column capped at 640px (EXPERIENCE.md ›
  * Responsive).
  *
@@ -33,28 +33,25 @@ export function MemberShell({
   onboarding?: "tour" | "tips"
   children: React.ReactNode
 }) {
+  const isAdmin = member.role === "editorial_admin"
   return (
     <>
       <AppHeader
         homeHref="/dashboard"
-        tabs={<DashboardTabs variant="header" />}
+        tabs={<DashboardTabs variant="header" showTasks={isAdmin} />}
         action={newTask}
         hasBottomBar
       >
         <MemberMenu
           name={member.name}
           onboarding={onboarding}
-          extraLinks={
-            member.role === "editorial_admin"
-              ? [{ label: "Admin", href: "/admin" }]
-              : []
-          }
+          extraLinks={isAdmin ? [{ label: "Admin", href: "/admin" }] : []}
         />
       </AppHeader>
       <main className="mx-auto w-full max-w-160 px-page-margin-mobile py-8 has-[[data-wide-view]]:max-w-[1440px] md:px-page-margin-desktop tabbar-fixed:pb-(--bottom-tab-bar-clear)">
         {children}
       </main>
-      <DashboardTabs variant="bar" />
+      <DashboardTabs variant="bar" showTasks={isAdmin} />
     </>
   )
 }

@@ -24,9 +24,9 @@ const STEPS: readonly TourStep[] = [
     body: "New task, on every page, creates and assigns a task.",
   },
   {
-    target: "my-dashboard",
-    title: "My dashboard",
-    body: "The Board and your own tasks are under My dashboard.",
+    target: "board",
+    title: "Board",
+    body: "The Board is one tab away; your own tasks are under My dashboard.",
   },
   {
     target: "members",

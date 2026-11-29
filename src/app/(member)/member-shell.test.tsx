@@ -129,6 +129,20 @@ describe("MemberShell", () => {
     }
   })
 
+  it("offers Tasks in both Views navs to an editorial_admin, and in neither to staff", () => {
+    const { unmount } = renderShell("editorial_admin")
+    for (const nav of screen.getAllByRole("navigation", { name: "Views" })) {
+      expect(within(nav).getByRole("link", { name: "Tasks" })).toHaveAttribute(
+        "href",
+        "/admin/tasks"
+      )
+    }
+    unmount()
+
+    renderShell("staff")
+    expect(screen.queryByRole("link", { name: "Tasks" })).toBeNull()
+  })
+
   it("keeps main clear of the fixed bar by its height and 8px", () => {
     renderShell()
 

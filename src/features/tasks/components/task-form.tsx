@@ -15,6 +15,15 @@ import {
 } from "react-hook-form"
 import { toast } from "@/components/ui/toast"
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import {
   Field,
@@ -321,6 +330,8 @@ export function TaskForm({
   const router = useRouter()
   // Set once an edit is saved, so nothing resends it while the page leaves.
   const [leaving, setLeaving] = useState(false)
+  // Edit mode's Cancel asks before throwing changes away.
+  const [asking, setAsking] = useState(false)
   const {
     register,
     handleSubmit,
@@ -351,6 +362,17 @@ export function TaskForm({
   useEffect(() => {
     onDirtyChange?.(isDirty)
   }, [isDirty, onDirtyChange])
+  // A reload or a closed tab would lose an edit's changes; the browser asks
+  // first. In-app link clicks aren't guarded (deferred-work.md).
+  const guardUnload = task !== undefined && isDirty && !leaving
+  useEffect(() => {
+    if (!guardUnload) return
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault()
+    }
+    window.addEventListener("beforeunload", warn)
+    return () => window.removeEventListener("beforeunload", warn)
+  }, [guardUnload])
   useEffect(() => {
     onPendingChange?.(isSubmitting)
   }, [isSubmitting, onPendingChange])
@@ -691,9 +713,47 @@ export function TaskForm({
       </FieldGroup>
 
       {!hideSubmit && (
-        <Button type="submit" disabled={isSubmitting || leaving}>
-          {task ? "Save changes" : "Create task"}
-        </Button>
+        <div className="flex flex-wrap gap-3">
+          <Button type="submit" disabled={isSubmitting || leaving}>
+            {task ? "Save changes" : "Create task"}
+          </Button>
+          {task && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isSubmitting || leaving}
+              onClick={() => {
+                if (isDirty) setAsking(true)
+                else router.push(`/dashboard/tasks/${task.id}`)
+              }}
+            >
+              Cancel
+            </Button>
+          )}
+        </div>
+      )}
+      {task && (
+        <AlertDialog open={asking} onOpenChange={setAsking}>
+          <AlertDialogContent aria-describedby={undefined}>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Discard your changes?</AlertDialogTitle>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogAction
+                variant="outline"
+                onClick={() => {
+                  setLeaving(true)
+                  router.push(`/dashboard/tasks/${task.id}`)
+                }}
+              >
+                Discard changes
+              </AlertDialogAction>
+              <AlertDialogCancel variant="default">
+                Keep editing
+              </AlertDialogCancel>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       )}
     </form>
   )

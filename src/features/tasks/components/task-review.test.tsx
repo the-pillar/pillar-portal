@@ -61,9 +61,11 @@ async function axeViolations(node: Element) {
 function Page({
   canReview = false,
   canReopen = false,
+  canSendBack,
 }: {
   canReview?: boolean
   canReopen?: boolean
+  canSendBack?: boolean
 }) {
   return (
     <main>
@@ -74,6 +76,7 @@ function Page({
         taskId={TASK_ID}
         canReview={canReview}
         canReopen={canReopen}
+        canSendBack={canSendBack}
         focusTargetId="task-status"
       />
     </main>
@@ -121,6 +124,33 @@ function pendingCall(action: ReturnType<typeof vi.fn>) {
 }
 
 describe("TaskReview", () => {
+  it("offers no Send back with note when canSendBack is false", () => {
+    render(<Page canReview canSendBack={false} />)
+
+    expect(markDone()).toBeVisible()
+    expect(screen.queryByRole("button", { name: /Send back/ })).toBeNull()
+  })
+
+  it("toasts Marked done. with a Reopen action that reopens the task, then toasts Reopened.", async () => {
+    const user = userEvent.setup()
+    markDoneAction.mockResolvedValue({ ok: true, data: { column: "done" } })
+    reopenTaskAction.mockResolvedValue({ ok: true, data: { column: "doing" } })
+    render(<Page canReview />)
+
+    await user.click(screen.getByRole("button", { name: "Mark done" }))
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalled())
+    const [message, options] = toastSuccess.mock.calls[0]
+    expect(message).toBe("Marked done.")
+    expect(options.action.label).toBe("Reopen")
+
+    await options.action.onClick()
+
+    expect(reopenTaskAction).toHaveBeenCalledExactlyOnceWith({
+      taskId: TASK_ID,
+    })
+    expect(toastSuccess).toHaveBeenLastCalledWith("Reopened.")
+  })
+
   it("shows nothing when task_capabilities offers neither review nor reopen", () => {
     const { container } = render(
       <TaskReview
@@ -162,7 +192,10 @@ describe("TaskReview", () => {
     await user.click(markDone())
 
     await waitFor(() =>
-      expect(toastSuccess).toHaveBeenCalledWith("Marked done.")
+      expect(toastSuccess).toHaveBeenCalledWith(
+        "Marked done.",
+        expect.anything()
+      )
     )
     expect(markDoneAction).toHaveBeenCalledExactlyOnceWith({ taskId: TASK_ID })
     expect(status()).toHaveFocus()
@@ -184,7 +217,10 @@ describe("TaskReview", () => {
     settle({ ok: true, data: { column: "done" } })
 
     await waitFor(() =>
-      expect(toastSuccess).toHaveBeenCalledWith("Marked done.")
+      expect(toastSuccess).toHaveBeenCalledWith(
+        "Marked done.",
+        expect.anything()
+      )
     )
     expect(status()).toHaveFocus()
   })
@@ -547,7 +583,10 @@ describe("TaskReview", () => {
     )
 
     await waitFor(() =>
-      expect(toastSuccess).toHaveBeenCalledWith("Marked done.")
+      expect(toastSuccess).toHaveBeenCalledWith(
+        "Marked done.",
+        expect.anything()
+      )
     )
     expect(listHeading()).toHaveFocus()
   })

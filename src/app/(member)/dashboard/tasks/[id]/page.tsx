@@ -14,8 +14,16 @@ import {
   TaskNotFound,
 } from "@/features/tasks"
 
-export const metadata: Metadata = {
-  title: "Task",
+// The tab reads the task's title. The read is shared with the page when it
+// renders (`getTaskDetail` is cached); for a caller who isn't an active
+// member RLS returns nothing, so the title is "Task". Also "Task" when the id
+// reads no task.
+export async function generateMetadata({
+  params,
+}: PageProps<"/dashboard/tasks/[id]">): Promise<Metadata> {
+  const { id } = await params
+  const task = await getTaskDetail(id)
+  return { title: task?.title ?? "Task" }
 }
 
 // Task detail, where a Messenger link lands (spec-1-6). The state check comes

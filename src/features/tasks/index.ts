@@ -105,6 +105,7 @@ export {
   countReviewQueueForViewer,
   getReviewQueue,
 } from "./queries/review-queue"
+export type { ReviewQueueTask } from "./queries/review-queue"
 export type { TaskCardAssignee, TaskCardData } from "./queries/shared"
 export { getTaskDetail } from "./queries/task-detail"
 export type {

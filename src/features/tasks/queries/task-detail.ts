@@ -1,5 +1,7 @@
 import "server-only"
 
+import { cache } from "react"
+
 import {
   initialsOf,
   PRODUCTION_ROLE_LABELS,
@@ -123,7 +125,8 @@ export type TaskDetail = {
 }
 
 /**
- * Everything Task detail shows, read as the caller (RLS decides what that
+ * Everything Task detail shows (wrapped in `cache`, so the page and its
+ * `generateMetadata` share one read), read as the caller (RLS decides what that
  * is), or null when the id is malformed or names no task the caller can
  * read. Throws on any query error.
  *
@@ -132,7 +135,9 @@ export type TaskDetail = {
  * note's author (from member_directory, never `members`) and the readable
  * reasons then follow, since they need those rows.
  */
-export async function getTaskDetail(id: string): Promise<TaskDetail | null> {
+export const getTaskDetail = cache(async function getTaskDetail(
+  id: string
+): Promise<TaskDetail | null> {
   if (!taskIdSchema.safeParse(id).success) return null
 
   const supabase = await createClient()
@@ -269,4 +274,4 @@ export async function getTaskDetail(id: string): Promise<TaskDetail | null> {
     movedAt: task.moved_at,
     roleLabels: PRODUCTION_ROLE_LABELS,
   }
-}
+})

@@ -46,9 +46,7 @@ async function axeViolations(node: Element) {
 }
 
 // jsdom lays nothing out: give each target a box and say it is rendered.
-function page(
-  visible: string[] = ["counts", "new-task", "my-dashboard", "members"]
-) {
+function page(visible: string[] = ["counts", "new-task", "board", "members"]) {
   return (
     <>
       <h1 id="top">Admin home</h1>
@@ -127,10 +125,10 @@ describe("OnboardingTour", () => {
     const bodies = [
       "What needs you shows up here.",
       "New task, on every page, creates and assigns a task.",
-      "The Board and your own tasks are under My dashboard.",
+      "The Board is one tab away; your own tasks are under My dashboard.",
       "Approve people who sign in, under Members.",
     ]
-    const titles = ["Needs you", "New task", "My dashboard", "Members"]
+    const titles = ["Needs you", "New task", "Board", "Members"]
     for (let i = 0; i < 4; i++) {
       const dialog = await screen.findByRole("dialog", {
         name: `Tour, step ${i + 1} of 4: ${titles[i]}`,

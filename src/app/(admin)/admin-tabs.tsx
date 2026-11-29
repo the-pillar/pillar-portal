@@ -6,14 +6,18 @@ import { usePathname } from "next/navigation"
 
 import { cn } from "@/lib/utils"
 
-import { ADMIN_NAV_LINKS, isCurrentAdminLink } from "./admin-nav"
+import {
+  ADMIN_NAV_LINKS,
+  adminLinkTourName,
+  isCurrentAdminLink,
+} from "./admin-nav"
 
 /**
  * The admin nav below `lg` (owner decision, 2026-10-20: visible tabs, not a
  * hamburger Sheet): a row in the header's `nav` slot, styled like the member
  * header's DashboardTabs (idle `tab-idle-on-navy`, the current tab a white
  * pill with navy text). The tabs share the row while they fit; once they
- * don't (Reports and Recruitment make five), the row scrolls sideways, its
+ * don't (Board, Reports and Recruitment make more), the row scrolls sideways, its
  * scrollbar hidden, and the current tab is scrolled fully into view on load,
  * on each navigation and whenever the row's size changes (a window shrunk
  * below `lg`, where the row was hidden and measured nothing, or a phone
@@ -55,7 +59,7 @@ export function AdminTabs() {
             key={link.href}
             href={link.href}
             aria-current={current ? "page" : undefined}
-            data-tour={link.href === "/admin/members" ? "members" : undefined}
+            data-tour={adminLinkTourName(link)}
             className={cn(
               "flex min-h-11 flex-1 shrink-0 items-center justify-center rounded-md px-3 text-sm font-semibold whitespace-nowrap text-tab-idle-on-navy hover:text-white",
               current

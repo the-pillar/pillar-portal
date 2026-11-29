@@ -33,7 +33,7 @@ const LINKS = [
     url: "https://canva.example/3",
     added_by: OLIVE,
     added_at: "2026-11-26T02:00:00.123456+00:00",
-    task_assignments: { task_id: T1 },
+    task_assignments: { task_id: T1, role: "layout_artist" },
   },
   {
     id: "00000000-0000-4000-8000-0000000000d1",
@@ -41,7 +41,7 @@ const LINKS = [
     url: "https://canva.example/1",
     added_by: GONE,
     added_at: "2026-11-26T02:00:00.123456+00:00",
-    task_assignments: { task_id: T1 },
+    task_assignments: { task_id: T1, role: "layout_artist" },
   },
   {
     id: "00000000-0000-4000-8000-0000000000d2",
@@ -49,7 +49,7 @@ const LINKS = [
     url: "https://drive.example/2",
     added_by: OLIVE,
     added_at: "2026-11-26T03:00:00+00:00",
-    task_assignments: { task_id: T2 },
+    task_assignments: { task_id: T2, role: "writer" },
   },
 ]
 
@@ -128,12 +128,14 @@ describe("getDeliverableLinks", () => {
       id: "00000000-0000-4000-8000-0000000000d3",
       slotId: S1,
       taskId: T1,
+      role: "layout_artist",
       url: "https://canva.example/3",
       addedBy: OLIVE,
       addedByName: "Olive Writer",
       addedAt: "2026-11-26T02:00:00.123456+00:00",
     })
     expect(links[2].taskId).toBe(T2)
+    expect(links[2].role).toBe("writer")
   })
 
   it('names a member who has left "Former member"', async () => {

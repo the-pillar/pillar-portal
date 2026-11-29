@@ -1,9 +1,15 @@
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-const { createClient, getCurrentMember } = vi.hoisted(() => ({
-  createClient: vi.fn(),
-  getCurrentMember: vi.fn(),
-}))
+const { createClient, getCurrentMember, getDeliverableLinks } = vi.hoisted(
+  () => ({
+    createClient: vi.fn(),
+    getCurrentMember: vi.fn(),
+    getDeliverableLinks: vi.fn(),
+  })
+)
+
+// The links' own read has its tests (queries-deliverable-links.test.ts).
+vi.mock("./queries/deliverable-links", () => ({ getDeliverableLinks }))
 
 vi.mock("@/lib/supabase/server", () => ({ createClient }))
 // The viewer, as the members barrel re-exports it; the rest of the slice
@@ -23,6 +29,10 @@ import {
   countReviewQueueForViewer,
   getReviewQueue,
 } from "./queries/review-queue"
+
+beforeEach(() => {
+  getDeliverableLinks.mockResolvedValue([])
+})
 
 afterEach(() => {
   vi.clearAllMocks()
@@ -199,6 +209,7 @@ describe("getReviewQueue", () => {
         hasNeedsReassignment: false,
         ownerId: "",
         doneAt: null,
+        deliverables: [],
         assignees: [
           {
             id: LAYOUT,
@@ -220,6 +231,7 @@ describe("getReviewQueue", () => {
         hasNeedsReassignment: false,
         ownerId: "",
         doneAt: null,
+        deliverables: [],
         assignees: [
           {
             id: WRITER,
@@ -235,6 +247,54 @@ describe("getReviewQueue", () => {
           },
         ],
       },
+    ])
+  })
+
+  it("groups each task's links by role, in the order of each role's first link, with the role's label", async () => {
+    mockQueue({
+      capabilities: [T1, T2, T3].map((id) => capabilities(id, true)),
+    })
+    const link = (id: string, taskId: string, role: string, url: string) => ({
+      id,
+      taskId,
+      role,
+      url,
+    })
+    // In seq order, as getDeliverableLinks returns them.
+    getDeliverableLinks.mockResolvedValue([
+      link("a", T3, "writer", "https://example.com/a"),
+      link("b", T1, "layout_artist", "https://canva.com/b"),
+      link("c", T3, "layout_artist", "https://canva.com/c"),
+      link("d", T3, "writer", "https://example.com/d"),
+    ])
+
+    const queue = await getReviewQueue()
+
+    expect(getDeliverableLinks).toHaveBeenCalledExactlyOnceWith([T1, T2, T3])
+    expect(queue.map((task) => task.deliverables)).toEqual([
+      [
+        {
+          role: "layout_artist",
+          roleLabel: "Layout Artist",
+          links: [{ id: "b", url: "https://canva.com/b" }],
+        },
+      ],
+      [],
+      [
+        {
+          role: "writer",
+          roleLabel: "Writer",
+          links: [
+            { id: "a", url: "https://example.com/a" },
+            { id: "d", url: "https://example.com/d" },
+          ],
+        },
+        {
+          role: "layout_artist",
+          roleLabel: "Layout Artist",
+          links: [{ id: "c", url: "https://canva.com/c" }],
+        },
+      ],
     ])
   })
 

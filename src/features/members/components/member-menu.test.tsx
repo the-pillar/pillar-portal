@@ -168,14 +168,13 @@ describe("MemberMenu", () => {
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull())
   })
 
-  it("offers no onboarding item without the prop, and marks the trigger as the tour's My dashboard target", async () => {
+  it("offers no onboarding item without the prop, ", async () => {
     const user = userEvent.setup()
     render(<MemberMenu name="Staff Writer" />)
 
     const trigger = screen.getByRole("button", {
       name: "Staff Writer, account",
     })
-    expect(trigger).toHaveAttribute("data-tour", "my-dashboard")
     await user.click(trigger)
     expect(screen.queryByRole("menuitem", { name: /again/ })).toBeNull()
   })
