@@ -53,6 +53,7 @@ import type { TaskDetailLink } from "../queries/task-detail"
 import { siteLabel } from "../site-label"
 import { focusTarget, KeepFocusOnTarget } from "./keep-focus-on-target"
 import { LinkRow } from "./link-row"
+import { useTaskMove } from "./task-move"
 
 // How long a remembered focus move waits for the refreshed links before it
 // is dropped, so a much later live refresh never takes focus.
@@ -121,6 +122,8 @@ export function SlotDeliverables({
   headingId: string
 }) {
   const router = useRouter()
+  // Null outside Task detail's provider: no hand-in from the toast.
+  const taskMove = useTaskMove()
   const [open, setOpen] = useState(false)
   const [text, setText] = useState("")
   const [error, setError] = useState<string | null>(null)
@@ -264,7 +267,16 @@ export function SlotDeliverables({
 
       if (result.ok) {
         const added = `Added ${plural(urls.length)}.`
-        toast.success(added)
+        if (taskMove?.canSendForReview) {
+          toast.success(added, {
+            action: {
+              label: "Send for review",
+              onClick: taskMove.sendForReview,
+            },
+          })
+        } else {
+          toast.success(added)
+        }
         if (leftOut.length > 0) {
           // Focus stays in the (emptied) field.
           setText("")
