@@ -143,6 +143,21 @@ describe("MemberShell", () => {
     expect(screen.queryByRole("link", { name: "Tasks" })).toBeNull()
   })
 
+  it("widens an admin's header row to 720px so the four tabs fit, and keeps staff's at 640px", () => {
+    const headerRow = () =>
+      [...screen.getByRole("banner").children].find(
+        (el) => el.tagName === "DIV"
+      )
+    const { unmount } = renderShell("editorial_admin")
+    expect(headerRow()).toHaveClass("max-w-180")
+    expect(headerRow()).not.toHaveClass("max-w-160")
+    unmount()
+
+    renderShell("staff")
+    expect(headerRow()).toHaveClass("max-w-160")
+    expect(headerRow()).not.toHaveClass("max-w-180")
+  })
+
   it("keeps main clear of the fixed bar by its height and 8px", () => {
     renderShell()
 
