@@ -14,10 +14,12 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { TaskDetailLink } from "../queries/task-detail"
 import { SlotDeliverables } from "./slot-deliverables"
+import { TaskMoveProvider } from "./task-move"
 
 const {
   addDeliverableLinksAction,
   removeDeliverableLinkAction,
+  moveTaskAction,
   refresh,
   toast,
   toastError,
@@ -28,12 +30,14 @@ const {
   return {
     addDeliverableLinksAction: vi.fn(),
     removeDeliverableLinkAction: vi.fn(),
+    moveTaskAction: vi.fn(),
     refresh: vi.fn(),
     toastSuccess,
     toastError,
     toast: Object.assign(vi.fn(), {
       success: toastSuccess,
       error: toastError,
+      undo: vi.fn(),
     }),
   }
 })
@@ -41,6 +45,7 @@ const {
 vi.mock("../actions", () => ({
   addDeliverableLinksAction,
   removeDeliverableLinkAction,
+  moveTaskAction,
 }))
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }))
 vi.mock("@/components/ui/toast", () => ({ toast }))
@@ -219,6 +224,66 @@ describe("adding", () => {
     expect(screen.getByRole("button", { name: "Add" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: ADD_NAME })).toBeNull()
+  })
+
+  it("offers Send for review in the toast when the task offers it, and runs the move", async () => {
+    const user = userEvent.setup()
+    addDeliverableLinksAction.mockResolvedValue({
+      ok: true,
+      data: { slotId: SLOT, count: 1 },
+    })
+    moveTaskAction.mockResolvedValue({
+      ok: true,
+      data: { movedAt: "2026-11-15T01:02:09.000000+00:00" },
+    })
+    render(
+      <TaskMoveProvider
+        taskId="00000000-0000-4000-8000-000000000021"
+        column="doing"
+        movedAt="2026-11-15T01:02:03.123456+00:00"
+        allowedMoves={["for_review"]}
+      >
+        {view({ canAdd: true })}
+      </TaskMoveProvider>
+    )
+    await openField(user)
+    await user.keyboard("canva.com/design/x{Enter}")
+
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith("Added 1 link.", {
+        action: { label: "Send for review", onClick: expect.any(Function) },
+      })
+    )
+    await toastSuccess.mock.calls[0][1].action.onClick()
+    expect(moveTaskAction).toHaveBeenCalledWith({
+      taskId: "00000000-0000-4000-8000-000000000021",
+      toColumn: "for_review",
+      expectedMovedAt: "2026-11-15T01:02:03.123456+00:00",
+    })
+  })
+
+  it("offers no hand-in in the toast when the task doesn't allow for_review", async () => {
+    const user = userEvent.setup()
+    addDeliverableLinksAction.mockResolvedValue({
+      ok: true,
+      data: { slotId: SLOT, count: 1 },
+    })
+    render(
+      <TaskMoveProvider
+        taskId="00000000-0000-4000-8000-000000000021"
+        column="for_review"
+        movedAt="2026-11-15T01:02:03.123456+00:00"
+        allowedMoves={["doing"]}
+      >
+        {view({ canAdd: true })}
+      </TaskMoveProvider>
+    )
+    await openField(user)
+    await user.keyboard("canva.com/design/x{Enter}")
+
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledExactlyOnceWith("Added 1 link.")
+    )
   })
 
   it("adds one link on Enter, toasts, closes the field and focuses the new row", async () => {

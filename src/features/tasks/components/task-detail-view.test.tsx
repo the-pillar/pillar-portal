@@ -409,6 +409,46 @@ describe("TaskDetailView", () => {
     expect(within(bar).getByRole("combobox", { name: "Move to…" })).toBeTruthy()
   })
 
+  it("orders the bar You're on it., Send for review (primary), Move to…, Hand back for an on-it assignee in Doing", async () => {
+    render(
+      <TaskDetailView
+        task={{
+          ...TASK,
+          column: "doing",
+          allowedMoves: ["to_do", "for_review"],
+          respondableSlotIds: [],
+          handBackSlotIds: [CARTOON_SLOT],
+        }}
+      />
+    )
+
+    const bar = document.querySelector<HTMLElement>("[data-action-bar]")!
+    const sendButton = within(bar).getByRole("button", {
+      name: "Send for review",
+    })
+    expect(sendButton).toHaveAttribute("data-variant", "default")
+    expect(sendButton).toHaveClass("col-span-2")
+    const order = [
+      within(bar).getByText("You're on it."),
+      sendButton,
+      within(bar).getByRole("combobox", { name: "Move to…" }),
+      within(bar).getByRole("button", { name: /^Hand back/ }),
+    ]
+    for (const [index, element] of order.entries()) {
+      const next = order[index + 1]
+      if (next) {
+        expect(
+          element.compareDocumentPosition(next) &
+            Node.DOCUMENT_POSITION_FOLLOWING
+        ).toBeTruthy()
+      }
+    }
+    expect(
+      (await axe.run(bar, { rules: { "color-contrast": { enabled: false } } }))
+        .violations
+    ).toEqual([])
+  })
+
   it("keeps two open slots' actions inline in their rows, with no bar", () => {
     render(
       <TaskDetailView

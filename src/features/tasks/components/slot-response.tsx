@@ -11,6 +11,7 @@ import { respondToSlotAction } from "../actions"
 import { taskErrorMessage } from "../errors"
 import type { TaskColumn } from "../status"
 import { HandBackForm } from "./hand-back-form"
+import { useTaskMove } from "./task-move"
 import { useHandBackPanel } from "./use-hand-back-panel"
 
 const SUCCESS_COPY = {
@@ -53,6 +54,7 @@ export function SlotResponse({
   /** Overrides the root's `mt-3`, where a container supplies the spacing. */
   className?: string
 }) {
+  const taskMove = useTaskMove()
   const { isPending, run } = useCommand({
     errorMessage: taskErrorMessage,
     thrownCode: "tasks.save_failed",
@@ -87,6 +89,8 @@ export function SlotResponse({
       {
         onSuccess: () => {
           document.getElementById(rowId)?.focus()
+          // Send for review, once the refreshed task offers it.
+          if (response === "on_it") taskMove?.focusSendWhenShown()
           toast.success(
             response === "on_it" && taskColumn === "to_do"
               ? MOVED_TO_DOING_COPY

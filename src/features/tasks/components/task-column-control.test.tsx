@@ -12,20 +12,29 @@ import userEvent from "@testing-library/user-event"
 import axe from "axe-core"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { TaskColumnControl } from "./task-column-control"
+import type { TaskColumn } from "../status"
+import { TaskColumnControl as Control } from "./task-column-control"
+import { TaskMoveProvider } from "./task-move"
 
 // vi.mock factories run before this file's imports, so what they share with
 // the tests is created in vi.hoisted.
-const { moveTaskAction, refresh, toastError } = vi.hoisted(() => ({
-  moveTaskAction: vi.fn(),
-  refresh: vi.fn(),
-  toastError: vi.fn(),
-}))
+const { moveTaskAction, refresh, toastError, toastUndo, toastPlain } =
+  vi.hoisted(() => ({
+    moveTaskAction: vi.fn(),
+    refresh: vi.fn(),
+    toastError: vi.fn(),
+    toastUndo: vi.fn(),
+    toastPlain: vi.fn(),
+  }))
 
 vi.mock("../actions", () => ({ moveTaskAction }))
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }))
 vi.mock("@/components/ui/toast", () => ({
-  toast: { error: toastError, success: vi.fn() },
+  toast: Object.assign(toastPlain, {
+    error: toastError,
+    success: vi.fn(),
+    undo: toastUndo,
+  }),
 }))
 
 const MOVED_AT = "2026-11-15T01:02:03.123456+00:00"
@@ -53,12 +62,37 @@ async function axeViolations(node: Element) {
   return results.violations
 }
 
+// The provider owns the move; these tests drive the control through it.
+function TaskColumnControl({
+  taskId,
+  column,
+  movedAt,
+  allowedMoves,
+  ...rest
+}: {
+  taskId: string
+  column: TaskColumn
+  movedAt: string
+  allowedMoves: readonly TaskColumn[]
+} & Omit<React.ComponentProps<typeof Control>, never>) {
+  return (
+    <TaskMoveProvider
+      taskId={taskId}
+      column={column}
+      movedAt={movedAt}
+      allowedMoves={allowedMoves}
+    >
+      <Control {...rest} />
+    </TaskMoveProvider>
+  )
+}
+
 const trigger = () => screen.getByRole("combobox", { name: "Move to…" })
 
-// The column's status: a polite live region holding "Status: <label>".
+// The column's status, `#task-status`, holding "Status: <label>".
 function status(container: HTMLElement) {
-  const region = container.querySelector<HTMLElement>('[aria-live="polite"]')
-  if (!region) throw new Error("no live status region")
+  const region = container.querySelector<HTMLElement>("#task-status")
+  if (!region) throw new Error("no status")
   return region
 }
 
@@ -143,7 +177,7 @@ describe("TaskColumnControl", () => {
     )
   })
 
-  it("puts the status in a polite, atomic live region the page can focus", () => {
+  it("puts the status where the page can focus it, in no live region (the toast announces)", () => {
     const { container } = render(
       <TaskColumnControl
         taskId={TASK_ID}
@@ -155,7 +189,8 @@ describe("TaskColumnControl", () => {
     )
 
     const region = status(container)
-    expect(region).toHaveAttribute("aria-atomic", "true")
+    expect(region).not.toHaveAttribute("aria-live")
+    expect(region).not.toHaveAttribute("aria-atomic")
     expect(region).toHaveAttribute("tabindex", "-1")
     // Where the review controls put focus once their command is saved.
     expect(region).toHaveAttribute("id", "task-status")

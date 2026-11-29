@@ -14,6 +14,8 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { TaskColumn } from "../status"
 import { SlotResponse } from "./slot-response"
+import { TaskColumnControl } from "./task-column-control"
+import { TaskMoveProvider } from "./task-move"
 
 // vi.mock factories run before this file's imports, so what they share with
 // the tests is created in vi.hoisted.
@@ -26,10 +28,14 @@ const { respondToSlotAction, refresh, toastError, toastSuccess } = vi.hoisted(
   })
 )
 
-vi.mock("../actions", () => ({ respondToSlotAction }))
+vi.mock("../actions", () => ({ respondToSlotAction, moveTaskAction: vi.fn() }))
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }))
 vi.mock("@/components/ui/toast", () => ({
-  toast: { error: toastError, success: toastSuccess },
+  toast: Object.assign(vi.fn(), {
+    error: toastError,
+    success: toastSuccess,
+    undo: vi.fn(),
+  }),
 }))
 
 const SLOT_ID = "00000000-0000-4000-8000-000000000031"
@@ -164,6 +170,37 @@ describe("SlotResponse", () => {
 
     settle({ ok: true, data: { state: "on_it" } })
     await waitFor(() => expect(onIt()).not.toHaveAttribute("aria-disabled"))
+  })
+
+  it("asks for focus on Send for review after I'm on it, and gives it once the refreshed task offers it", async () => {
+    const user = userEvent.setup()
+    respondToSlotAction.mockResolvedValue({
+      ok: true,
+      data: { state: "on_it" },
+    })
+    const bar = (allowedMoves: TaskColumn[]) => (
+      <TaskMoveProvider
+        taskId="00000000-0000-4000-8000-000000000021"
+        column="doing"
+        movedAt="2026-11-15T01:02:03.123456+00:00"
+        allowedMoves={allowedMoves}
+      >
+        <TaskColumnControl sentBack={false}>
+          <SlotRow />
+        </TaskColumnControl>
+      </TaskMoveProvider>
+    )
+    const { rerender } = render(bar([]))
+
+    await user.click(onIt())
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalled())
+    rerender(bar(["for_review"]))
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Send for review" })
+      ).toHaveFocus()
+    )
   })
 
   it("moves focus to the slot's row once the answer is saved, and keeps it there when the buttons go away", async () => {

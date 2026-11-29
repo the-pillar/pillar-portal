@@ -27,6 +27,7 @@ import { SlotDeliverables } from "./slot-deliverables"
 import { SlotResponse } from "./slot-response"
 import { TaskColumnControl } from "./task-column-control"
 import { TaskManage } from "./task-manage"
+import { TaskMoveProvider } from "./task-move"
 import { TaskReview } from "./task-review"
 import { TASK_HEADING_ID, TASK_STATUS_ID } from "./task-status-id"
 
@@ -108,87 +109,98 @@ export function TaskDetailView({
   )
 
   return (
-    <article>
-      <Link
-        href={returnLink.href}
-        className="-ml-1 inline-flex min-h-11 items-center rounded-sm px-1 font-medium text-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      >
-        <span aria-hidden="true">‹&nbsp;</span>
-        {returnLink.label}
-      </Link>
-
-      <p
-        data-owner={task.ownerId}
-        className="mt-1 w-fit rounded-xs bg-(--owner) px-2 py-0.5 text-owner-label text-white"
-      >
-        <span className="sr-only">Owner: </span>
-        {task.ownerName}
-      </p>
-
-      <h1
-        id={TASK_HEADING_ID}
-        tabIndex={-1}
-        className="mt-2 rounded-sm font-heading text-display break-words text-navy outline-offset-4 focus-visible:outline-2"
-      >
-        {task.title}
-      </h1>
-
-      <div className="mt-2">
-        <TaskColumnControl
-          taskId={task.id}
-          column={task.column}
-          sentBack={task.revisionNote !== null}
-          allowedMoves={task.allowedMoves}
-          movedAt={task.movedAt}
-          barred={barSlot !== null}
-          pairMove={barSlot !== null && !respondable.has(barSlot.id)}
-          lead={
-            <p
-              data-due={
-                task.column === "done" ? "done" : overdue ? "overdue" : "open"
-              }
-              className={cn(
-                "inline-flex items-center gap-1 rounded-xs px-2 py-0.5 text-sm tabular-nums",
-                task.column === "done"
-                  ? "bg-positive-strong text-white"
-                  : overdue
-                    ? "bg-attention-strong text-white"
-                    : "bg-chip-fill text-list-ink"
-              )}
-            >
-              <Clock aria-hidden className="size-3.5 shrink-0" />
-              {task.column === "done" ? (
-                <span>
-                  Done{" "}
-                  {task.doneAt && (
-                    <time dateTime={task.doneAt}>
-                      {formatInPht(task.doneAt, DONE_FORMAT)}
-                    </time>
-                  )}
-                </span>
-              ) : (
-                <span>
-                  <span className="sr-only">Due: </span>
-                  {overdue && "Overdue · "}
-                  <time dateTime={task.dueAt}>
-                    {formatInPht(task.dueAt, DUE_FORMAT)}
-                  </time>
-                </span>
-              )}
-            </p>
-          }
+    <TaskMoveProvider
+      taskId={task.id}
+      column={task.column}
+      movedAt={task.movedAt}
+      allowedMoves={task.allowedMoves}
+    >
+      <article>
+        <Link
+          href={returnLink.href}
+          className="-ml-1 inline-flex min-h-11 items-center rounded-sm px-1 font-medium text-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-          {barSlot !== null &&
-            (respondable.has(barSlot.id) ? (
-              <SlotResponse
-                slotId={barSlot.id}
-                slotLabel={task.roleLabels[barSlot.role]}
-                rowId={`slot-${barSlot.id}`}
-                taskColumn={task.column}
-                className="col-span-2 mt-0"
-              />
-            ) : (
-              <>
+          <span aria-hidden="true">‹&nbsp;</span>
+          {returnLink.label}
+        </Link>
+
+        <p
+          data-owner={task.ownerId}
+          className="mt-1 w-fit rounded-xs bg-(--owner) px-2 py-0.5 text-owner-label text-white"
+        >
+          <span className="sr-only">Owner: </span>
+          {task.ownerName}
+        </p>
+
+        <h1
+          id={TASK_HEADING_ID}
+          tabIndex={-1}
+          className="mt-2 rounded-sm font-heading text-display break-words text-navy outline-offset-4 focus-visible:outline-2"
+        >
+          {task.title}
+        </h1>
+
+        <div className="mt-2">
+          <TaskColumnControl
+            sentBack={task.revisionNote !== null}
+            barred={barSlot !== null}
+            pairMove={barSlot !== null && !respondable.has(barSlot.id)}
+            lead={
+              <p
+                data-due={
+                  task.column === "done" ? "done" : overdue ? "overdue" : "open"
+                }
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-xs px-2 py-0.5 text-sm tabular-nums",
+                  task.column === "done"
+                    ? "bg-positive-strong text-white"
+                    : overdue
+                      ? "bg-attention-strong text-white"
+                      : "bg-chip-fill text-list-ink"
+                )}
+              >
+                <Clock aria-hidden className="size-3.5 shrink-0" />
+                {task.column === "done" ? (
+                  <span>
+                    Done{" "}
+                    {task.doneAt && (
+                      <time dateTime={task.doneAt}>
+                        {formatInPht(task.doneAt, DONE_FORMAT)}
+                      </time>
+                    )}
+                  </span>
+                ) : (
+                  <span>
+                    <span className="sr-only">Due: </span>
+                    {overdue && "Overdue · "}
+                    <time dateTime={task.dueAt}>
+                      {formatInPht(task.dueAt, DUE_FORMAT)}
+                    </time>
+                  </span>
+                )}
+              </p>
+            }
+            trailing={
+              barSlot !== null && !respondable.has(barSlot.id) ? (
+                <HandBack
+                  slotId={barSlot.id}
+                  slotLabel={task.roleLabels[barSlot.role]}
+                  rowId={`slot-${barSlot.id}`}
+                  inBar
+                />
+              ) : undefined
+            }
+          >
+            {barSlot !== null &&
+              (respondable.has(barSlot.id) ? (
+                <SlotResponse
+                  slotId={barSlot.id}
+                  slotLabel={task.roleLabels[barSlot.role]}
+                  rowId={`slot-${barSlot.id}`}
+                  taskColumn={task.column}
+                  className="col-span-2 mt-0"
+                />
+              ) : (
                 <p className="col-span-2 flex items-center gap-2 font-bold">
                   <span
                     aria-hidden="true"
@@ -198,183 +210,178 @@ export function TaskDetailView({
                   </span>
                   You&apos;re on it.
                 </p>
-                <HandBack
-                  slotId={barSlot.id}
-                  slotLabel={task.roleLabels[barSlot.role]}
-                  rowId={`slot-${barSlot.id}`}
-                  inBar
-                />
-              </>
-            ))}
-        </TaskColumnControl>
-      </div>
-
-      {handBackSlots.length > 0 && (
-        <p className="mt-2 text-sm text-muted-foreground">
-          Can&apos;t take this? Hand it back — your head will reassign it.
-        </p>
-      )}
-
-      {task.revisionNote !== null && (
-        <div className="mt-3 rounded-r-lg border-l-[3px] border-status-attention bg-status-attention-tint px-card-padding py-3">
-          <p className="break-words whitespace-pre-line">
-            {task.revisionNote.text}
-          </p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            <span className="sr-only">Sent back by </span>
-            {task.revisionNote.byName} ·{" "}
-            <time dateTime={task.revisionNote.at}>
-              {formatInPht(task.revisionNote.at, NOTE_DATE_FORMAT)}
-            </time>
-          </p>
+              ))}
+          </TaskColumnControl>
         </div>
-      )}
 
-      {task.description !== null && task.description !== "" && (
-        <p className="mt-4 break-words whitespace-pre-line">
-          {task.description}
-        </p>
-      )}
+        {handBackSlots.length > 0 && (
+          <p className="mt-2 text-sm text-muted-foreground">
+            Can&apos;t take this? Hand it back — your head will reassign it.
+          </p>
+        )}
 
-      <TaskReview
-        taskId={task.id}
-        canReview={task.canReview}
-        canReopen={task.canReopen}
-        focusTargetId={TASK_STATUS_ID}
-      />
+        {task.revisionNote !== null && (
+          <div className="mt-3 rounded-r-lg border-l-[3px] border-status-attention bg-status-attention-tint px-card-padding py-3">
+            <p className="break-words whitespace-pre-line">
+              {task.revisionNote.text}
+            </p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              <span className="sr-only">Sent back by </span>
+              {task.revisionNote.byName} ·{" "}
+              <time dateTime={task.revisionNote.at}>
+                {formatInPht(task.revisionNote.at, NOTE_DATE_FORMAT)}
+              </time>
+            </p>
+          </div>
+        )}
 
-      <TaskManage
-        taskId={task.id}
-        taskTitle={task.title}
-        expectedUpdatedAt={task.updatedAt}
-        canManage={task.canManage}
-        focusTargetId={TASK_STATUS_ID}
-      />
+        {task.description !== null && task.description !== "" && (
+          <p className="mt-4 break-words whitespace-pre-line">
+            {task.description}
+          </p>
+        )}
 
-      <h2 className="mt-8 font-heading text-heading-sm text-navy">
-        Role slots
-      </h2>
-      <ul className="mt-3 flex flex-col gap-2">
-        {task.slots.map((slot) => {
-          const roleLabel = task.roleLabels[slot.role]
-          // Focus lands here once an answer is saved and SlotResponse goes
-          // away, or Reassign goes, so it stays on this slot instead of
-          // falling to the page.
-          const rowId = `slot-${slot.id}`
-          const inBar = barSlot?.id === slot.id
-          return (
-            <li
-              key={slot.id}
-              id={rowId}
-              tabIndex={-1}
-              className="rounded-lg bg-card px-2.5 py-2 shadow-card outline-offset-2 focus-visible:outline-2"
-            >
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                <Avatar
-                  aria-hidden="true"
-                  data-avatar={avatarSlot(slot.memberId)}
-                  className="size-7"
-                >
-                  <AvatarFallback className="bg-(--avatar) text-[10px] font-semibold text-white">
-                    {slot.initials}
-                  </AvatarFallback>
-                </Avatar>
-                <span className="min-w-0 break-words">
-                  <span className="font-semibold">{slot.memberName}</span>
-                  <span aria-hidden="true" className="text-muted-foreground">
-                    {" "}
-                    ·{" "}
+        <TaskReview
+          taskId={task.id}
+          canReview={task.canReview}
+          canReopen={task.canReopen}
+          focusTargetId={TASK_STATUS_ID}
+        />
+
+        <TaskManage
+          taskId={task.id}
+          taskTitle={task.title}
+          expectedUpdatedAt={task.updatedAt}
+          canManage={task.canManage}
+          focusTargetId={TASK_STATUS_ID}
+        />
+
+        <h2 className="mt-8 font-heading text-heading-sm text-navy">
+          Role slots
+        </h2>
+        <ul className="mt-3 flex flex-col gap-2">
+          {task.slots.map((slot) => {
+            const roleLabel = task.roleLabels[slot.role]
+            // Focus lands here once an answer is saved and SlotResponse goes
+            // away, or Reassign goes, so it stays on this slot instead of
+            // falling to the page.
+            const rowId = `slot-${slot.id}`
+            const inBar = barSlot?.id === slot.id
+            return (
+              <li
+                key={slot.id}
+                id={rowId}
+                tabIndex={-1}
+                className="rounded-lg bg-card px-2.5 py-2 shadow-card outline-offset-2 focus-visible:outline-2"
+              >
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                  <Avatar
+                    aria-hidden="true"
+                    data-avatar={avatarSlot(slot.memberId)}
+                    className="size-7"
+                  >
+                    <AvatarFallback className="bg-(--avatar) text-[10px] font-semibold text-white">
+                      {slot.initials}
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className="min-w-0 break-words">
+                    <span className="font-semibold">{slot.memberName}</span>
+                    <span aria-hidden="true" className="text-muted-foreground">
+                      {" "}
+                      ·{" "}
+                    </span>
+                    <span className="sr-only">, </span>
+                    {roleLabel}
                   </span>
-                  <span className="sr-only">, </span>
-                  {roleLabel}
-                </span>
-                <StatusBadge
-                  className="ml-auto"
-                  family={SLOT_STATE_FAMILIES[slot.state]}
-                  label={SLOT_STATE_LABELS[slot.state]}
-                />
-              </div>
-              <SlotDeliverables
-                slotId={slot.id}
-                roleLabel={roleLabel}
-                links={slot.links}
-                canAdd={deliverableAdd.has(slot.id)}
-                canRemove={
-                  deliverableRemove.has(slot.id) || task.canRemoveDeliverables
-                }
-                full={
-                  deliverableRemove.has(slot.id) && !deliverableAdd.has(slot.id)
-                }
-                rowId={rowId}
-                headingId={TASK_HEADING_ID}
-              />
-              {slot.reason !== null && (
-                <p className="mt-1 text-sm break-words text-muted-foreground">
-                  Reason: {slot.reason}
-                </p>
-              )}
-              {!inBar && respondable.has(slot.id) && (
-                <SlotResponse
+                  <StatusBadge
+                    className="ml-auto"
+                    family={SLOT_STATE_FAMILIES[slot.state]}
+                    label={SLOT_STATE_LABELS[slot.state]}
+                  />
+                </div>
+                <SlotDeliverables
                   slotId={slot.id}
-                  slotLabel={roleLabel}
+                  roleLabel={roleLabel}
+                  links={slot.links}
+                  canAdd={deliverableAdd.has(slot.id)}
+                  canRemove={
+                    deliverableRemove.has(slot.id) || task.canRemoveDeliverables
+                  }
+                  full={
+                    deliverableRemove.has(slot.id) &&
+                    !deliverableAdd.has(slot.id)
+                  }
                   rowId={rowId}
-                  taskColumn={task.column}
+                  headingId={TASK_HEADING_ID}
                 />
-              )}
-              {!inBar && handBackable.has(slot.id) && (
-                <div className="mt-3">
-                  <HandBack
+                {slot.reason !== null && (
+                  <p className="mt-1 text-sm break-words text-muted-foreground">
+                    Reason: {slot.reason}
+                  </p>
+                )}
+                {!inBar && respondable.has(slot.id) && (
+                  <SlotResponse
                     slotId={slot.id}
                     slotLabel={roleLabel}
                     rowId={rowId}
+                    taskColumn={task.column}
                   />
-                </div>
-              )}
-              {task.canReassign && reassignOptions !== undefined && (
-                <div className="mt-3">
-                  <ReassignSlot
-                    taskId={task.id}
-                    taskTitle={task.title}
-                    taskDueAt={task.dueAt}
-                    taskReferenceUrls={task.referenceUrls}
-                    taskDeliverables={deliverables}
-                    slotId={slot.id}
-                    role={slot.role}
-                    memberId={slot.memberId}
-                    memberName={slot.memberName}
-                    stateLabel={SLOT_STATE_LABELS[slot.state]}
-                    expectedUpdatedAt={slot.updatedAt}
-                    options={reassignOptions}
-                    focusTargetId={rowId}
-                    fallbackFocusTargetId={TASK_STATUS_ID}
-                    onCopied={onCopied}
-                  />
-                </div>
-              )}
-            </li>
-          )
-        })}
-      </ul>
-
-      {task.referenceUrls.length > 0 && (
-        <>
-          <h2 className="mt-8 font-heading text-heading-sm text-navy">
-            Reference links
-          </h2>
-          <ul className="mt-2 flex flex-col">
-            {task.referenceUrls.map((url, index) => (
-              <li key={`${index}-${url}`} className="min-w-0">
-                <LinkRow url={url} />
+                )}
+                {!inBar && handBackable.has(slot.id) && (
+                  <div className="mt-3">
+                    <HandBack
+                      slotId={slot.id}
+                      slotLabel={roleLabel}
+                      rowId={rowId}
+                    />
+                  </div>
+                )}
+                {task.canReassign && reassignOptions !== undefined && (
+                  <div className="mt-3">
+                    <ReassignSlot
+                      taskId={task.id}
+                      taskTitle={task.title}
+                      taskDueAt={task.dueAt}
+                      taskReferenceUrls={task.referenceUrls}
+                      taskDeliverables={deliverables}
+                      slotId={slot.id}
+                      role={slot.role}
+                      memberId={slot.memberId}
+                      memberName={slot.memberName}
+                      stateLabel={SLOT_STATE_LABELS[slot.state]}
+                      expectedUpdatedAt={slot.updatedAt}
+                      options={reassignOptions}
+                      focusTargetId={rowId}
+                      fallbackFocusTargetId={TASK_STATUS_ID}
+                      onCopied={onCopied}
+                    />
+                  </div>
+                )}
               </li>
-            ))}
-          </ul>
-        </>
-      )}
+            )
+          })}
+        </ul>
 
-      <div className="mt-6 flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-start sm:gap-3">
-        <AddToCalendarMenu taskId={task.id} googleUrl={googleUrl} />
-        <CopyForMessenger message={message} onCopied={onCopied} />
-      </div>
-    </article>
+        {task.referenceUrls.length > 0 && (
+          <>
+            <h2 className="mt-8 font-heading text-heading-sm text-navy">
+              Reference links
+            </h2>
+            <ul className="mt-2 flex flex-col">
+              {task.referenceUrls.map((url, index) => (
+                <li key={`${index}-${url}`} className="min-w-0">
+                  <LinkRow url={url} />
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+
+        <div className="mt-6 flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-start sm:gap-3">
+          <AddToCalendarMenu taskId={task.id} googleUrl={googleUrl} />
+          <CopyForMessenger message={message} onCopied={onCopied} />
+        </div>
+      </article>
+    </TaskMoveProvider>
   )
 }
