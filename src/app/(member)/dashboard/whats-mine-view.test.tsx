@@ -41,6 +41,9 @@ vi.mock("@/features/tasks", () => ({ getWhatsMine, WhatsMineTasks }))
 vi.mock("@/features/members", () => ({
   getMyOnboarding,
   recordOnboardingAction,
+  isFirstRunOpen: (
+    o: { tourAndChecklist: boolean; firstRunClosed: boolean } | null
+  ) => o !== null && !o.tourAndChecklist && !o.firstRunClosed,
   FirstRunCard: ({
     shown,
     record,

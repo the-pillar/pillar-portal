@@ -93,6 +93,7 @@ const TASK: TaskDetail = {
   id: "00000000-0000-4000-8000-000000000021",
   title: "Lay out the spread",
   description: "Two pages.\nUse the new grid.",
+  assignerName: "Sam Editor",
   ownerName: "Layout",
   ownerId: "layout",
   // 23:30 PHT on Saturday, October 31, 2026.
@@ -543,7 +544,7 @@ describe("TaskDetailView", () => {
     expect(button).toHaveAttribute("data-variant", "outline")
     expect(
       screen.getByText(
-        "Can't take this? Hand it back — your head will reassign it."
+        "Can't take this? Hand it back — Sam Editor will reassign it."
       )
     ).toBeInTheDocument()
   })
@@ -575,9 +576,24 @@ describe("TaskDetailView", () => {
     })
     expect(
       screen.getAllByText(
-        "Can't take this? Hand it back — your head will reassign it."
+        "Can't take this? Hand it back — Sam Editor will reassign it."
       )
     ).toHaveLength(1)
+  })
+
+  it("renders the page's first-run hint just above Role slots, and nothing without one", () => {
+    const { rerender } = render(
+      <TaskDetailView task={TASK} firstRunHint={<p>first-run hint</p>} />
+    )
+
+    const hint = screen.getByText("first-run hint")
+    const slots = screen.getByRole("heading", { name: "Role slots" })
+    expect(
+      hint.compareDocumentPosition(slots) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+
+    rerender(<TaskDetailView task={TASK} />)
+    expect(screen.queryByText("first-run hint")).toBeNull()
   })
 
   it("shows no Hand back when nothing may be handed back", () => {

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import { Check, Clock } from "lucide-react"
 import Link from "next/link"
 
@@ -55,6 +56,7 @@ export function TaskDetailView({
   reassignOptions,
   onCopied,
   returnLink = DEFAULT_RETURN_LINK,
+  firstRunHint,
 }: {
   task: TaskDetail
   reassignOptions?: ReassignOptions
@@ -62,6 +64,11 @@ export function TaskDetailView({
   onCopied?: () => void | Promise<unknown>
   /** Where "‹ <view>" goes, already checked and named by the page. */
   returnLink?: ReturnLink
+  /**
+   * The members slice's one-line first-run hint, passed by the page so tasks
+   * code never imports members actions. Shown above "Role slots".
+   */
+  firstRunHint?: ReactNode
 }) {
   const respondable = new Set(task.respondableSlotIds)
   const handBackable = new Set(task.handBackSlotIds)
@@ -192,6 +199,7 @@ export function TaskDetailView({
                   slotId={barSlot.id}
                   slotLabel={task.roleLabels[barSlot.role]}
                   rowId={`slot-${barSlot.id}`}
+                  assignerName={task.assignerName}
                   inBar
                 />
               ) : undefined
@@ -204,6 +212,7 @@ export function TaskDetailView({
                   slotLabel={task.roleLabels[barSlot.role]}
                   rowId={`slot-${barSlot.id}`}
                   taskColumn={task.column}
+                  assignerName={task.assignerName}
                   className="col-span-2 mt-0"
                 />
               ) : (
@@ -222,7 +231,8 @@ export function TaskDetailView({
 
         {handBackSlots.length > 0 && (
           <p className="mt-2 text-sm text-muted-foreground">
-            Can&apos;t take this? Hand it back — your head will reassign it.
+            Can&apos;t take this? Hand it back — {task.assignerName} will
+            reassign it.
           </p>
         )}
 
@@ -261,6 +271,8 @@ export function TaskDetailView({
           canManage={task.canManage}
           focusTargetId={TASK_STATUS_ID}
         />
+
+        {firstRunHint}
 
         <h2 className="mt-8 font-heading text-heading-sm text-navy">
           Role slots
@@ -331,6 +343,7 @@ export function TaskDetailView({
                     slotLabel={roleLabel}
                     rowId={rowId}
                     taskColumn={task.column}
+                    assignerName={task.assignerName}
                   />
                 )}
                 {!inBar && handBackable.has(slot.id) && (
@@ -339,6 +352,7 @@ export function TaskDetailView({
                       slotId={slot.id}
                       slotLabel={roleLabel}
                       rowId={rowId}
+                      assignerName={task.assignerName}
                     />
                   </div>
                 )}

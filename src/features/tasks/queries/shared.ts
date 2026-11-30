@@ -36,6 +36,9 @@ export const MAX_ROWS = 1000
 
 export const FORMER_MEMBER = "Former member"
 
+/** Who "will reassign it" when the task's creator can't be named. */
+export const ASSIGNER_FALLBACK = "the Editorial Board"
+
 // A malformed id would make Postgres raise invalid_text_representation, so
 // it never gets that far: it reads as "not found", like a missing task.
 export const taskIdSchema = z.uuid()

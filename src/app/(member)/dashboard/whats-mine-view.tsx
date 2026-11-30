@@ -1,6 +1,7 @@
 import {
   FirstRunCard,
   getMyOnboarding,
+  isFirstRunOpen,
   recordOnboardingAction,
 } from "@/features/members"
 import { EmptyState } from "@/components/empty-state"
@@ -19,10 +20,7 @@ export async function WhatsMineView() {
     getWhatsMine(),
     getMyOnboarding(),
   ])
-  const showFirstRun =
-    onboarding !== null &&
-    !onboarding.tourAndChecklist &&
-    !onboarding.firstRunClosed
+  const showFirstRun = isFirstRunOpen(onboarding)
   const empty = whatsMine.waiting.length === 0 && whatsMine.tasks.length === 0
 
   return (

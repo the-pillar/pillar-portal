@@ -5,7 +5,9 @@ import {
   getCurrentMember,
   getMemberApprovals,
   getMyOnboarding,
+  isFirstRunOpen,
   requireActiveMember,
+  type MyOnboarding,
 } from "./queries"
 
 type Row = {
@@ -716,6 +718,32 @@ describe("countPendingApprovalsForViewer", () => {
     await expect(countPendingApprovalsForViewer()).rejects.toThrow(
       "countPendingApprovalsForViewer: counting pending members failed"
     )
+  })
+})
+
+describe("isFirstRunOpen", () => {
+  const STAFF: MyOnboarding = {
+    tourAndChecklist: false,
+    tourSeen: false,
+    copiedTask: false,
+    checklistDone: false,
+    firstRunShown: false,
+    firstRunClosed: false,
+    twoFactor: false,
+    approvedMember: false,
+  }
+
+  it.each([
+    ["staff with the card open", STAFF, true],
+    ["staff who closed it", { ...STAFF, firstRunClosed: true }, false],
+    [
+      "the tour and checklist's member",
+      { ...STAFF, tourAndChecklist: true },
+      false,
+    ],
+    ["no onboarding row", null, false],
+  ])("is %s: %s", (_name, onboarding, open) => {
+    expect(isFirstRunOpen(onboarding)).toBe(open)
   })
 })
 

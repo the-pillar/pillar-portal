@@ -11,7 +11,12 @@ import { createClient } from "@/lib/supabase/server"
 
 import type { SlotState, TaskColumn } from "../status"
 import { getDeliverableLinks } from "./deliverable-links"
-import { FORMER_MEMBER, nameMap, taskIdSchema } from "./shared"
+import {
+  ASSIGNER_FALLBACK,
+  FORMER_MEMBER,
+  nameMap,
+  taskIdSchema,
+} from "./shared"
 
 /** One deliverable link on a slot, oldest first. */
 export type TaskDetailLink = {
@@ -73,6 +78,12 @@ export type TaskDetail = {
   column: TaskColumn
   /** Present while the task stands sent back; its status reads "Sent back". */
   revisionNote: TaskRevisionNote | null
+  /**
+   * The task's creator's name from member_directory, which the hand-back
+   * copy names; "the Editorial Board" when there is none (null, deactivated
+   * or erased).
+   */
+  assignerName: string
   /** Slots in the order they were created. */
   slots: TaskDetailSlot[]
   /**
@@ -147,7 +158,7 @@ export const getTaskDetail = cache(async function getTaskDetail(
       supabase
         .from("tasks")
         .select(
-          "id, title, description, due_at, reference_urls, column, revision_note, revision_note_by, revision_note_at, updated_at, moved_at, done_at, owning_section_id, owning_desk_id, sections(name), desks(name)"
+          "id, title, description, due_at, reference_urls, column, revision_note, revision_note_by, revision_note_at, created_by, updated_at, moved_at, done_at, owning_section_id, owning_desk_id, sections(name), desks(name)"
         )
         .eq("id", id)
         .maybeSingle(),
@@ -189,6 +200,7 @@ export const getTaskDetail = cache(async function getTaskDetail(
     ...new Set([
       ...slots.map((slot) => slot.member_id),
       ...(task.revision_note_by !== null ? [task.revision_note_by] : []),
+      ...(task.created_by !== null ? [task.created_by] : []),
     ]),
   ]
   const slotIds = slots.map((slot) => slot.id)
@@ -225,6 +237,9 @@ export const getTaskDetail = cache(async function getTaskDetail(
     id: task.id,
     title: task.title,
     description: task.description,
+    assignerName:
+      (task.created_by !== null ? nameById.get(task.created_by) : undefined) ??
+      ASSIGNER_FALLBACK,
     ownerName: task.sections?.name ?? task.desks?.name ?? "",
     ownerId: task.owning_section_id ?? task.owning_desk_id ?? "",
     dueAt: task.due_at,

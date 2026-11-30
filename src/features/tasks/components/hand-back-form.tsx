@@ -11,6 +11,11 @@ import { cn } from "@/lib/utils"
 
 export const REASON_MAX = 280
 
+/** The toast after a hand-back; `assignerName` is the task's creator. */
+export function handedBackCopy(assignerName: string) {
+  return `Handed back — ${assignerName} will reassign it.`
+}
+
 /**
  * The inline hand-back form shared by Can't take this (an awaiting slot) and
  * Hand back (an On it slot): the copy, an optional reason, Hand it back and
@@ -25,6 +30,7 @@ export function HandBackForm({
   onReasonChange,
   onSubmit,
   onCancel,
+  assignerName,
   pending,
   reasonRef,
   showIntro = true,
@@ -36,6 +42,8 @@ export function HandBackForm({
   onReasonChange: (reason: string) => void
   onSubmit: () => void
   onCancel: () => void
+  /** Who created the task, named in the intro. */
+  assignerName: string
   pending: boolean
   reasonRef: Ref<HTMLInputElement>
   /** Off where the page already shows the copy (Hand back). */
@@ -63,7 +71,9 @@ export function HandBackForm({
       }}
     >
       {showIntro && (
-        <p>Can&apos;t take this? Hand it back — your head will reassign it.</p>
+        <p>
+          Can&apos;t take this? Hand it back — {assignerName} will reassign it.
+        </p>
       )}
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={reasonId}>Reason (optional)</Label>
@@ -81,7 +91,7 @@ export function HandBackForm({
         />
         {invalid && <FieldError id={errorId}>{reasonError}</FieldError>}
         <p id={hintId} className="text-sm text-muted-foreground">
-          Only you and the task&apos;s approver see this.
+          Only you and the editors in charge of this task see it.
         </p>
       </div>
       <div className="flex gap-3">

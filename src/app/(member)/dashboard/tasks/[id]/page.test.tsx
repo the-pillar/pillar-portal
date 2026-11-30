@@ -14,8 +14,12 @@ const {
   TaskNotFound,
   requireActiveMember,
   recordCopiedTaskAction,
+  recordOnboardingAction,
+  getMyOnboarding,
   safeReturnPath,
 } = vi.hoisted(() => ({
+  recordOnboardingAction: vi.fn(),
+  getMyOnboarding: vi.fn(),
   getReassignOptions: vi.fn(),
   getTaskDetail: vi.fn(),
   TaskDetailView: vi.fn<
@@ -56,6 +60,16 @@ vi.mock("@/features/tasks", async () => ({
 vi.mock("@/features/members", () => ({
   requireActiveMember,
   recordCopiedTaskAction,
+  recordOnboardingAction,
+  getMyOnboarding,
+  // The real test (members' queries.test.ts covers it).
+  isFirstRunOpen: (
+    o: { tourAndChecklist: boolean; firstRunClosed: boolean } | null
+  ) => o !== null && !o.tourAndChecklist && !o.firstRunClosed,
+  // The hint's own test covers its copy; here it shows its props.
+  FirstRunHint: ({ shown }: { shown: boolean }) => (
+    <p data-shown={String(shown)}>first-run hint</p>
+  ),
   safeReturnPath,
 }))
 
@@ -63,8 +77,15 @@ import TaskPage, { generateMetadata } from "./page"
 
 const TASK_ID = "00000000-0000-4000-8000-000000000021"
 
+const STAFF = {
+  tourAndChecklist: false,
+  firstRunShown: false,
+  firstRunClosed: false,
+}
+
 beforeEach(() => {
   requireActiveMember.mockResolvedValue({ state: "active" })
+  getMyOnboarding.mockResolvedValue(null)
 })
 
 afterEach(() => {
@@ -138,8 +159,50 @@ describe("TaskPage", () => {
       reassignOptions: undefined,
       onCopied: recordCopiedTaskAction,
       returnLink: { href: "/dashboard", label: "What's mine" },
+      firstRunHint: undefined,
     })
     expect(screen.getByText("Task detail view")).toBeInTheDocument()
+  })
+
+  describe("the first-run hint", () => {
+    async function hintFor(
+      onboarding: unknown,
+      respondableSlotIds: string[] = ["slot-1"]
+    ) {
+      getMyOnboarding.mockResolvedValue(onboarding)
+      getTaskDetail.mockResolvedValue({
+        id: TASK_ID,
+        canReassign: false,
+        respondableSlotIds,
+      })
+      await renderPage(TASK_ID)
+      return TaskDetailView.mock.calls[0][0] as {
+        firstRunHint?: React.ReactNode
+      }
+    }
+
+    it("is passed on for open staff on a task they may answer", async () => {
+      const props = await hintFor(STAFF)
+      render(<>{props.firstRunHint}</>)
+      expect(screen.getByText("first-run hint")).toHaveAttribute(
+        "data-shown",
+        "false"
+      )
+    })
+
+    it.each([
+      [
+        "the tour and checklist's member",
+        { ...STAFF, tourAndChecklist: true },
+        ["s"],
+      ],
+      ["a closed card", { ...STAFF, firstRunClosed: true }, ["s"]],
+      ["a failed onboarding read", null, ["s"]],
+      ["a task they may not answer", STAFF, []],
+    ])("is absent for %s", async (_name, onboarding, slots) => {
+      const props = await hintFor(onboarding, slots)
+      expect(props.firstRunHint).toBeUndefined()
+    })
   })
 
   it("mounts the refresher with the deliverable links listener beside the view", async () => {
@@ -213,6 +276,7 @@ describe("TaskPage", () => {
     expect(TaskDetailView.mock.calls[0][0]).toStrictEqual({
       task,
       reassignOptions,
+      firstRunHint: undefined,
       onCopied: recordCopiedTaskAction,
       returnLink: { href: "/dashboard", label: "What's mine" },
     })

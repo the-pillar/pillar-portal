@@ -201,7 +201,9 @@ describe("MemberApprovals", () => {
       )
 
       await user.click(
-        screen.getByRole("button", { name: `Pick positions, ${name}` })
+        screen.getByRole("button", {
+          name: `Pick positions to approve, ${name}`,
+        })
       )
       const card = screen
         .getByRole("heading", { level: 3, name })

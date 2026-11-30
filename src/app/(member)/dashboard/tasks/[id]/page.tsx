@@ -1,7 +1,11 @@
 import type { Metadata } from "next"
 
 import {
+  FirstRunHint,
+  getMyOnboarding,
+  isFirstRunOpen,
   recordCopiedTaskAction,
+  recordOnboardingAction,
   requireActiveMember,
   safeReturnPath,
 } from "@/features/members"
@@ -43,9 +47,22 @@ export default async function TaskPage({
 }: PageProps<"/dashboard/tasks/[id]">) {
   await requireActiveMember()
   const [{ id }, { from }] = await Promise.all([params, searchParams])
-  const task = await getTaskDetail(id)
+  const [task, onboarding] = await Promise.all([
+    getTaskDetail(id),
+    getMyOnboarding(),
+  ])
 
   if (!task) return <TaskNotFound />
+
+  // The first-run hint (Story 8.23): only while the staff card is open and
+  // the viewer may answer a slot here. A failed onboarding read shows none.
+  const firstRunHint =
+    isFirstRunOpen(onboarding) && task.respondableSlotIds.length > 0 ? (
+      <FirstRunHint
+        shown={onboarding.firstRunShown}
+        record={recordOnboardingAction}
+      />
+    ) : undefined
 
   const reassignOptions = task.canReassign
     ? await getReassignOptions()
@@ -59,6 +76,7 @@ export default async function TaskPage({
         task={task}
         reassignOptions={reassignOptions}
         onCopied={recordCopiedTaskAction}
+        firstRunHint={firstRunHint}
         returnLink={returnLink(safeReturnPath(from))}
       />
     </>

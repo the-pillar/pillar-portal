@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils"
 
 import { handBackSlotAction } from "../actions"
 import { taskErrorMessage } from "../errors"
-import { HandBackForm } from "./hand-back-form"
+import { handedBackCopy, HandBackForm } from "./hand-back-form"
 import { useHandBackPanel } from "./use-hand-back-panel"
 
 /**
@@ -24,11 +24,14 @@ export function HandBack({
   slotId,
   slotLabel,
   rowId,
+  assignerName,
   inBar = false,
 }: {
   slotId: string
   slotLabel: string
   rowId: string
+  /** Who created the task, named in the hand-back copy. */
+  assignerName: string
   /**
    * In Task detail's action bar the button takes one cell of the bar's two
    * columns and its form the full row beneath.
@@ -58,7 +61,7 @@ export function HandBack({
     run(() => handBackSlotAction({ slotId, reason }), {
       onSuccess: () => {
         document.getElementById(rowId)?.focus()
-        toast.success("Handed back — your head will reassign it.")
+        toast.success(handedBackCopy(assignerName))
       },
     })
   }
@@ -89,6 +92,7 @@ export function HandBack({
             onReasonChange={setReason}
             onSubmit={submit}
             onCancel={cancel}
+            assignerName={assignerName}
             pending={isPending}
             reasonRef={reasonRef}
             showIntro={false}

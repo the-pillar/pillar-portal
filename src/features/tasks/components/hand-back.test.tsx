@@ -49,7 +49,12 @@ function renderHandBack() {
     <ul>
       <li id={ROW_ID} tabIndex={-1}>
         Layout Artist
-        <HandBack slotId={SLOT_ID} slotLabel="Layout Artist" rowId={ROW_ID} />
+        <HandBack
+          slotId={SLOT_ID}
+          slotLabel="Layout Artist"
+          rowId={ROW_ID}
+          assignerName="Sam Editor"
+        />
       </li>
     </ul>
   )
@@ -63,7 +68,12 @@ function HandBackRow({ canHandBack = true }: { canHandBack?: boolean }) {
       <li id={ROW_ID} tabIndex={-1}>
         Layout Artist
         {canHandBack && (
-          <HandBack slotId={SLOT_ID} slotLabel="Layout Artist" rowId={ROW_ID} />
+          <HandBack
+            slotId={SLOT_ID}
+            slotLabel="Layout Artist"
+            rowId={ROW_ID}
+            assignerName="Sam Editor"
+          />
         )}
       </li>
     </ul>
@@ -116,7 +126,7 @@ describe("HandBack", () => {
 
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledWith(
-        "Handed back — your head will reassign it."
+        "Handed back — Sam Editor will reassign it."
       )
     )
     expect(handBackSlotAction).toHaveBeenCalledExactlyOnceWith({
