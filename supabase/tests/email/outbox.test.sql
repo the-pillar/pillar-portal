@@ -27,8 +27,8 @@ select plan(47);
 
 select enum_has_labels(
   'public', 'email_kind',
-  array['reminder', 'decision', 'confirmation', 'status_code', 'report_notice'],
-  'email_kind has the spine''s five kinds'
+  array['reminder', 'decision', 'confirmation', 'status_code', 'report_notice', 'sent_back'],
+  'email_kind has the spine''s six kinds'
 );
 select enum_has_labels(
   'public', 'outbox_status',
@@ -240,6 +240,8 @@ insert into priorities values
   ('status_code', 'status_code', false, 3),
   ('report_notice', 'report_notice', false, 4),
   ('report_notice, action', 'report_notice', true, 4),
+  ('sent_back', 'sent_back', false, 4),
+  ('sent_back, action', 'sent_back', true, 4),
   ('decision', 'decision', false, 5);
 
 create temp table enqueued as
@@ -253,12 +255,12 @@ select set_eq(
   'every kind, with and without requires_action, is queued with its derived priority');
 
 select is(
-  (select count(*) from public.email_outbox)::int, 9,
-  'the nine enqueues made nine rows');
+  (select count(*) from public.email_outbox)::int, 11,
+  'the eleven enqueues made eleven rows');
 
 select ok(
   pg_temp.enqueue('reminder', 'reminder') is null
-  and (select count(*) from public.email_outbox)::int = 9
+  and (select count(*) from public.email_outbox)::int = 11
   and (pg_temp.row_of('reminder')).attempt_count = 0,
   'a dedupe conflict returns null and changes nothing');
 
@@ -349,7 +351,7 @@ select set_eq(
   'only an active admin reads the outbox; the four spine callers read no row');
 
 select is(
-  (select rows_read from expected where label = 'active admin (Sports Editor)'), 9,
+  (select rows_read from expected where label = 'active admin (Sports Editor)'), 11,
   'the admin row of the matrix counts real rows');
 
 select is(
