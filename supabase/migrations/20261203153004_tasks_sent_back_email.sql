@@ -8,8 +8,8 @@
 --   the outbox's 4,096-byte cap.
 -- - `private.email_send_check_sent_back` drops a queued row once the send
 --   back no longer stands.
--- - `public.send_back_task` queues one `sent_back` row per holder, in the
---   command's transaction. Its body still takes exactly one lock and never
+-- - `public.send_back_task` queues one `sent_back` row per holder other than
+--   the approver who sent it back, in the command's transaction. Its body still takes exactly one lock and never
 --   mentions `task_assignments`.
 
 create function private.task_on_it_holders(p_task_id uuid)
@@ -183,7 +183,10 @@ begin
   );
   select m.name into v_by_name from public.members m where m.id = v_actor;
 
-  for v_holder in select h from private.task_on_it_holders(v_task_id) h loop
+  -- The approver who sent it back is told nothing, even when they hold a slot.
+  for v_holder in
+    select h from private.task_on_it_holders(v_task_id) h where h <> v_actor
+  loop
     perform private.enqueue_email(
       'sent_back',
       v_holder,

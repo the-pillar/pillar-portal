@@ -13,7 +13,7 @@ begin;
 set local role postgres;
 set local search_path = "$user", public, extensions;
 
-select plan(34);
+select plan(35);
 
 -- Fixtures.
 
@@ -285,6 +285,19 @@ select is(
      (pg_temp.row_for('00000000-0000-4000-a100-0000000000b1',
                       '00000000-0000-4000-a000-0000000000e2')).id, 1)),
   'ready', 'prepare_email_send lets a standing send back through');
+
+-- The approver holding an On it slot: no row for them.
+
+select pg_temp.new_task('00000000-0000-4000-a100-0000000000b7', 'for_review');
+select pg_temp.new_slot('00000000-0000-4000-a100-0000000000b7', '00000000-0000-4000-a000-0000000000e1', 'layout_artist');
+select pg_temp.new_slot('00000000-0000-4000-a100-0000000000b7', '00000000-0000-4000-a000-0000000000e2', 'writer');
+select pg_temp.send_back_as('00000000-0000-4000-a000-0000000000e1',
+  '00000000-0000-4000-a100-0000000000b7', 'Tighten it.');
+select is(
+  (select string_agg(o.recipient_member_id::text, ',')
+   from public.email_outbox o where o.task_id = '00000000-0000-4000-a100-0000000000b7'),
+  '00000000-0000-4000-a000-0000000000e2',
+  'the approver who sent it back gets no row, even holding an On it slot');
 
 -- Pending holder: no row.
 
