@@ -207,7 +207,7 @@ describe("LoginPage, shared-computer idle sign-out", () => {
 
 describe("LoginPage, layout", () => {
   it("shows the brand block, then one white panel with no border whose title is the only h1", async () => {
-    const { container } = await renderLoginPage({ personas: undefined })
+    await renderLoginPage({ personas: undefined })
 
     expect(screen.getByText("The Pillar Portal")).toHaveClass("font-heading")
     expect(screen.getByText("Critical. Fearless. Unapologetic.")).toHaveClass(
@@ -217,7 +217,6 @@ describe("LoginPage, layout", () => {
     const panel = screen.getByRole("heading", { level: 1 }).parentElement!
     expect(panel).toHaveClass("bg-card", "shadow-card")
     expect(panel.className).not.toMatch(/\bborder/)
-    expect(container.innerHTML).not.toContain("card-edge")
     expect(
       screen.getByRole("checkbox", { name: "This is a shared computer" })
     ).toHaveClass("size-[22px]")

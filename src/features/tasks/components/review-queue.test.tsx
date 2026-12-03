@@ -95,14 +95,14 @@ const SPREAD = card(1, "Lay out the spread", [
 const COLUMN = card(2, "Write the column")
 const STRIP = card(3, "Draw the strip")
 
-// /admin/tasks as it renders the queue: its h1 is the focus target.
+// /admin/tasks as it renders the queue, its h1 above it.
 function Page({ tasks }: { tasks: ReviewQueueTask[] }) {
   return (
     <main>
       <h1 id="admin-tasks-heading" tabIndex={-1}>
         Tasks
       </h1>
-      <ReviewQueue tasks={tasks} focusTargetId="admin-tasks-heading" />
+      <ReviewQueue tasks={tasks} />
     </main>
   )
 }

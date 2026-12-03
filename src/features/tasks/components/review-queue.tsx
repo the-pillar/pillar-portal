@@ -24,16 +24,9 @@ const rowId = (taskId: string) => `review-row-${taskId}`
  *
  * A reviewed row leaves the page, so focus moves to the next row, else the
  * previous one, else this heading. Rows are focusable (`tabIndex={-1}`) for
- * that. `focusTargetId` (the page's h1) is the last resort, for a failed
- * Mark done whose refresh takes the whole section away.
+ * that.
  */
-export function ReviewQueue({
-  tasks,
-  focusTargetId,
-}: {
-  tasks: ReviewQueueTask[]
-  focusTargetId: string
-}) {
+export function ReviewQueue({ tasks }: { tasks: ReviewQueueTask[] }) {
   const queue = useLiveQueue({
     items: tasks,
     getId: (task) => task.id,

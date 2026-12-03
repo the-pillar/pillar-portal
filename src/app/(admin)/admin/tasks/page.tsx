@@ -37,7 +37,7 @@ const HEADING_ID = "admin-tasks-heading"
 // count. The reassign picker's
 // members are built only when there is a slot to reassign, from the form
 // options already read, adding just the load counts. The h1 is the focus
-// target when a reviewed or reassigned row leaves the page.
+// target when a reassigned row leaves the page.
 export default async function AdminTasksPage() {
   await requireAdmin()
   const [handedBack, reviewQueue, options, canCreate] = await Promise.all([
@@ -66,7 +66,7 @@ export default async function AdminTasksPage() {
         focusTargetId={HEADING_ID}
         onCopied={recordCopiedTaskAction}
       />
-      <ReviewQueue tasks={reviewQueue} focusTargetId={HEADING_ID} />
+      <ReviewQueue tasks={reviewQueue} />
       {canCreate && (
         <Button asChild className="mt-8 min-h-11 px-4">
           <NewTaskLink label="New task" />

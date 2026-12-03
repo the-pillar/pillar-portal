@@ -172,8 +172,10 @@ select is(
 
 select is(public.sweep_shared_sessions(), 0, 'a second sweep deletes nothing');
 
--- run_retention.
+-- run_retention. Rows already in the database would join the fixture's
+-- counts; the transaction rolls these deletes back.
 
+delete from public.error_events;
 delete from public.email_outbox;
 
 insert into public.error_events (occurred_at, code, route) values
