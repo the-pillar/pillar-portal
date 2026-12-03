@@ -14,14 +14,15 @@ export type AdminNavLink = {
 
 // EXPERIENCE.md's order is Home · Tasks · Reports · Recruitment · Members.
 // Tasks came first (spec-1-5-admin-task-creation.md), Members with Story 2.2
-// and Home with Story 2.3; Reports and Recruitment arrive between Tasks and
-// Members in Epics 6–7. Board (Story 8.21) goes back to the member views, so
+// and Home with Story 2.3; Reports (Story 6.1) sits between Tasks and Members and
+// Recruitment will join it in Epic 7. Board (Story 8.21) goes back to the member views, so
 // it sits after Home and is never current on an admin page. The sidebar and
 // the tab row (admin-tabs.tsx) both list these.
 export const ADMIN_NAV_LINKS: readonly AdminNavLink[] = [
   { label: "Home", href: "/admin", exact: true },
   { label: "Board", href: "/dashboard?view=board" },
   { label: "Tasks", href: "/admin/tasks" },
+  { label: "Reports", href: "/admin/reports" },
   { label: "Members", href: "/admin/members" },
 ]
 

@@ -178,3 +178,8 @@ service_role public.sweep_shared_sessions()
 # tasks_reminders: the deadline reminder enqueue (the window and the send
 # check are private, called from definer commands, and have no grant)
 service_role public.enqueue_due_reminders()
+
+# reports_terms: the admin commands that start a semester and set its report
+# collection window (Story 6.1; private.is_report_window_open has no grant)
+authenticated public.create_term(text, semester)
+authenticated public.set_report_window(timestamp with time zone, timestamp with time zone)
