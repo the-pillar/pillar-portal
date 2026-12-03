@@ -178,6 +178,39 @@ describe("drainOutbox", () => {
     )
   })
 
+  it("drains a sent_back row through the real template and marks it sent", async () => {
+    const sentBack = {
+      ...row(1, "sent_back"),
+      kind: "sent_back",
+      dedupe_key: "sent_back:1",
+      payload: {
+        task_id: "00000000-0000-4000-a100-000000000001",
+        title: "Library hours",
+        by_name: "Rica Santos",
+        note_excerpt: "Fix the lede.",
+        revision_note_at: "2026-12-03T01:02:03.123456Z",
+      },
+    }
+    const queue = [[sentBack], []]
+    stubRpc({
+      claim_email_batch: () => ok(queue.shift() ?? []),
+      prepare_email_send: () =>
+        ok([{ outcome: "ready", address: "ana@example.com" }]),
+      mark_email_sent: () => ok(true),
+    })
+    const sink = createSinkTransport()
+
+    const result = await drainOutbox({ transport: sink })
+
+    expect(result).toMatchObject({ claimed: 1, sent: 1, failed: 0 })
+    expect(sink.sent).toHaveLength(1)
+    expect(sink.sent[0]).toMatchObject({ subject: "Sent back: Library hours" })
+    expect(rpc).toHaveBeenCalledWith(
+      "mark_email_sent",
+      expect.objectContaining({ outbox_id: sentBack.id })
+    )
+  })
+
   it("fails an unknown template with email.unknown_template and goes on", async () => {
     const queue = [[row(1, "mystery"), row(2)], []]
     stubRpc({

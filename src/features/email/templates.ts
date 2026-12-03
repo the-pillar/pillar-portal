@@ -1,6 +1,7 @@
 import type { ReactElement } from "react"
 
 import { reminderTemplate } from "./reminder-template"
+import { sentBackTemplate } from "./sent-back-template"
 
 /**
  * One email template: the subject, and the element the shell draws from the
@@ -15,4 +16,5 @@ export type EmailTemplate = {
 /** Template name (the outbox's `template`) to template. */
 export const templates: Record<string, EmailTemplate> = {
   reminder: reminderTemplate,
+  sent_back: sentBackTemplate,
 }

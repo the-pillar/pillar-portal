@@ -1046,6 +1046,7 @@ export type Database = {
         | "confirmation"
         | "status_code"
         | "report_notice"
+        | "sent_back"
       job_status: "ok" | "failed" | "skipped"
       member_role: "pending" | "staff" | "editorial_admin"
       onboarding_step:
@@ -1204,6 +1205,7 @@ export const Constants = {
         "confirmation",
         "status_code",
         "report_notice",
+        "sent_back",
       ],
       job_status: ["ok", "failed", "skipped"],
       member_role: ["pending", "staff", "editorial_admin"],
