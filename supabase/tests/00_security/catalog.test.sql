@@ -340,7 +340,7 @@ select hasnt_extension(
 -- time this file runs.
 
 select ok(
-  'authenticated public.create_task(text, text, text, text, timestamp with time zone, text, jsonb)'
+  'authenticated public.create_task(text, text, text, text, timestamp with time zone, text[], jsonb)'
     in (select * from pg_temp.function_grants()),
   'positive control: create_task''s EXECUTE grant to authenticated is present'
 );

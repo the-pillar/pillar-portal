@@ -13,7 +13,7 @@ begin;
 set local role postgres;
 set local search_path = "$user", public, extensions;
 
-select plan(52);
+select plan(53);
 
 -- Fixtures.
 
@@ -37,11 +37,11 @@ returns void
 language sql as $$
   insert into public.tasks (
     id, title, description, owning_section_id, owning_desk_id, due_at,
-    reference_url, "column", done_at, created_by, created_at, updated_at,
+    reference_urls, "column", done_at, created_by, created_at, updated_at,
     moved_at
   )
   values (p_id, 'Fixture task ' || p_id, 'Fixture description', null,
-          'layout', '2026-11-01T00:00:00+08', 'https://example.com/fixture',
+          'layout', '2026-11-01T00:00:00+08', array['https://example.com/fixture'],
           p_column,
           case when p_column = 'done' then '2026-10-02T09:00:00+08'::timestamptz end,
           '00000000-0000-4000-a000-000000000004',
@@ -132,12 +132,16 @@ begin
 end;
 $$;
 
-create function pg_temp.move2_as(p_caller uuid, p_task uuid, p_to public.task_column)
+-- A move with the task's current version, read before the role switch.
+create function pg_temp.move_now_as(p_caller uuid, p_task uuid, p_to public.task_column)
 returns void
 language plpgsql as $$
+declare
+  v_version timestamptz;
 begin
+  select t.moved_at into v_version from public.tasks t where t.id = p_task;
   perform pg_temp.as_caller(p_caller);
-  perform public.move_task(p_task, p_to);
+  perform public.move_task(p_task, p_to, v_version);
   set local role postgres;
 end;
 $$;
@@ -163,7 +167,7 @@ declare
 begin
   perform pg_temp.as_caller(p_caller);
   select public.create_task('New', null, null, 'layout',
-                            '2026-11-01T00:00:00+08', null, p_slots) into v;
+                            '2026-11-01T00:00:00+08', '{}'::text[], p_slots) into v;
   set local role postgres;
   return v;
 end;
@@ -175,6 +179,8 @@ language sql as $$ select moved_at from public.tasks where id = p_task $$;
 
 -- Pins.
 
+select ok(to_regprocedure('public.move_task(uuid, public.task_column)') is null,
+  'the two-argument move_task is gone');
 select is_definer('public', 'move_task', array['uuid', 'task_column', 'timestamp with time zone'],
   'public.move_task(uuid, task_column, timestamptz) is security definer');
 select function_owner_is('public', 'move_task', array['uuid', 'task_column', 'timestamp with time zone'], 'postgres',
@@ -232,7 +238,7 @@ select is(
   'the stamp trigger function is granted to no API role');
 select matches(
   (select p.prosrc from pg_proc p
-   where p.oid = 'public.create_task(text, text, text, text, timestamptz, text, jsonb)'::regprocedure),
+   where p.oid = 'public.create_task(text, text, text, text, timestamptz, text[], jsonb)'::regprocedure),
   'private\.can_create_task\(\)',
   'create_task calls private.can_create_task()');
 
@@ -276,7 +282,7 @@ select is(
 create temp table v2 as
   select pg_temp.vmove_as('00000000-0000-4000-a000-000000000002',
     '00000000-0000-4000-b000-000000000002', 'for_review', '2026-10-01T00:00:00+08') as v;
-select pg_temp.move2_as('00000000-0000-4000-a000-000000000012',
+select pg_temp.move_now_as('00000000-0000-4000-a000-000000000012',
   '00000000-0000-4000-b000-000000000002', 'to_do');
 
 select throws_ok(
@@ -389,7 +395,7 @@ select results_eq(
   'respond_to_slot and hand_back_slot stamp the slot''s updated_by');
 select pg_temp.as_caller('00000000-0000-4000-a000-000000000004');
 select public.update_task('00000000-0000-4000-b000-000000000006', 'Renamed', 'Text',
-  '2026-11-05T17:00:00+08', null,
+  '2026-11-05T17:00:00+08', '{}'::text[],
   (select jsonb_agg(jsonb_build_object('id', a.id, 'member_id', a.member_id,
                                        'role', a.role, 'loaded_member_id', a.member_id))
    from public.task_assignments a where a.task_id = '00000000-0000-4000-b000-000000000006'));
@@ -420,16 +426,16 @@ select results_eq(
   $$ values ('00000000-0000-4000-a000-000000000004'::uuid, true) $$,
   'reassign_slot stamps the slot''s updated_by and leaves the task''s mover');
 
--- The two-argument move, send back and reopen each set a new moved_at.
+-- A move, send back and reopen each set a new moved_at.
 create temp table v4 as
   select moved_at as v from public.tasks where id = '00000000-0000-4000-b000-000000000001';
-select pg_temp.move2_as('00000000-0000-4000-a000-000000000002',
+select pg_temp.move_now_as('00000000-0000-4000-a000-000000000002',
   '00000000-0000-4000-b000-000000000001', 'doing');
 select results_eq(
   $$ select t.moved_at > (select v from v4), t.moved_by from public.tasks t
      where t.id = '00000000-0000-4000-b000-000000000001' $$,
   $$ values (true, '00000000-0000-4000-a000-000000000002'::uuid) $$,
-  'the two-argument move sets a new moved_at and moved_by');
+  'a move sets a new moved_at and moved_by');
 
 create temp table v5 as
   select moved_at as v from public.tasks where id = '00000000-0000-4000-b000-000000000003';
@@ -442,7 +448,7 @@ select results_eq(
   $$ values (true, '00000000-0000-4000-a000-000000000004'::uuid, 'doing'::text) $$,
   'reopen_task sets a new moved_at and moved_by');
 
-select pg_temp.move2_as('00000000-0000-4000-a000-000000000002',
+select pg_temp.move_now_as('00000000-0000-4000-a000-000000000002',
   '00000000-0000-4000-b000-000000000001', 'for_review');
 create temp table v6 as
   select moved_at as v from public.tasks where id = '00000000-0000-4000-b000-000000000001';

@@ -246,6 +246,8 @@ declare
   v_done_task constant uuid := '00000000-0000-4000-e100-000000000003';
   v_staff constant uuid := '00000000-0000-4000-e000-000000000004';
   v_task_version timestamptz;
+  v_task_moved timestamptz;
+  v_review_moved timestamptz;
   v_task_slots jsonb;
   v_reassign_slot constant uuid := '00000000-0000-4000-e200-000000000006';
   v_reassign_version timestamptz;
@@ -254,8 +256,10 @@ begin
   -- temp tables, and a non-active caller can't read the task's version, its
   -- slots or a slot's version.
   select array_agg(x) into v_callers from callers x;
-  select t.updated_at into v_task_version
+  select t.updated_at, t.moved_at into v_task_version, v_task_moved
   from public.tasks t where t.id = v_task;
+  select t.moved_at into v_review_moved
+  from public.tasks t where t.id = v_review_task;
   select jsonb_agg(
            jsonb_build_object('id', a.id, 'role', a.role,
                               'member_id', a.member_id,
@@ -306,7 +310,7 @@ begin
     begin
       perform public.create_task(
         'Account states probe', null, null, 'layout',
-        '2026-11-02T00:00:00+08', null,
+        '2026-11-02T00:00:00+08', '{}'::text[],
         jsonb_build_array(
           jsonb_build_object('member_id', v_staff, 'role', 'layout_artist')
         )
@@ -326,7 +330,7 @@ begin
     end;
 
     begin
-      perform public.move_task(v_task, 'doing');
+      perform public.move_task(v_task, 'doing', v_task_moved);
       raise exception using errcode = 'P0001', message = 'probe.accepted';
     exception when others then
       o.move_task := case when sqlerrm = 'probe.accepted' then 'ok'
@@ -366,7 +370,7 @@ begin
     end;
 
     begin
-      perform public.move_task(v_review_task, 'done');
+      perform public.move_task(v_review_task, 'done', v_review_moved);
       raise exception using errcode = 'P0001', message = 'probe.accepted';
     exception when others then
       o.move_task_done := case when sqlerrm = 'probe.accepted' then 'ok'
@@ -386,7 +390,7 @@ begin
     begin
       perform public.update_task(
         v_task, 'Account states edit probe', null,
-        '2026-11-02T00:00:00+08', null, v_task_slots
+        '2026-11-02T00:00:00+08', '{}'::text[], v_task_slots
       );
       raise exception using errcode = 'P0001', message = 'probe.accepted';
     exception when others then

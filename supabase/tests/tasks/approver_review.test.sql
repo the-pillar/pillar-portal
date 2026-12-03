@@ -185,6 +185,17 @@ begin
 end;
 $$;
 
+-- A task's current version, read past RLS so a probe running as another
+-- caller still sends the version the task has.
+create function pg_temp.moved_at_of(p_task uuid)
+returns timestamptz
+language sql
+security definer as $$
+  select t.moved_at from public.tasks t where t.id = p_task
+$$;
+
+grant execute on function pg_temp.moved_at_of(uuid) to authenticated;
+
 create function pg_temp.move_as(
   p_caller uuid,
   p_task uuid,
@@ -192,9 +203,12 @@ create function pg_temp.move_as(
 )
 returns void
 language plpgsql as $$
+declare
+  v_version timestamptz;
 begin
+  select t.moved_at into v_version from public.tasks t where t.id = p_task;
   perform pg_temp.as_caller(p_caller);
-  perform public.move_task(p_task, p_to_column);
+  perform public.move_task(p_task, p_to_column, v_version);
   set local role postgres;
 end;
 $$;
@@ -310,7 +324,6 @@ select ok(
 
 create temp table task_commands (signature regprocedure primary key);
 insert into task_commands values
-  ('public.move_task(uuid, public.task_column)'),
   ('public.move_task(uuid, public.task_column, timestamp with time zone)'),
   ('public.mark_done(uuid)'),
   ('public.send_back_task(uuid, text)'),
@@ -322,7 +335,7 @@ select is_empty(
      where pg_get_functiondef(signature)
              !~* 'from\s+public\.tasks\s+t\s+where\s+t\.id\s*=\s*\w+\.task_id\s+and\s+t\.deleted_at\s+is\s+null\s+for\s+update\s*;'
         or (select count(*) from regexp_matches(pg_get_functiondef(signature), 'for\s+update', 'gi')) <> 1 $$,
-  'both move_task overloads, mark_done, send_back_task, reopen_task and delete_task each lock the live task FOR UPDATE, once'
+  'move_task, mark_done, send_back_task, reopen_task and delete_task each lock the live task FOR UPDATE, once'
 );
 select is_empty(
   $$ select signature::text from task_commands
@@ -519,7 +532,8 @@ begin
 
       -- No move reaches Done, and none leaves it.
       begin
-        perform public.move_task(t.review_task, 'done');
+        perform public.move_task(t.review_task, 'done',
+                                 pg_temp.moved_at_of(t.review_task));
         raise exception using errcode = 'P0001', message = 'probe.accepted';
       exception when others then
         if sqlerrm = 'probe.accepted' then
@@ -529,7 +543,8 @@ begin
       end;
       foreach v_column in array enum_range(null::public.task_column) loop
         begin
-          perform public.move_task(t.done_task, v_column);
+          perform public.move_task(t.done_task, v_column,
+                                   pg_temp.moved_at_of(t.done_task));
           raise exception using errcode = 'P0001', message = 'probe.accepted';
         exception when others then
           if sqlerrm = 'probe.accepted' then

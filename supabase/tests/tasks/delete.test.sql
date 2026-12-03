@@ -171,6 +171,17 @@ begin
 end;
 $$;
 
+-- A task's current version, read past RLS so a probe running as another
+-- caller still sends the version the task has.
+create function pg_temp.moved_at_of(p_task uuid)
+returns timestamptz
+language sql
+security definer as $$
+  select t.moved_at from public.tasks t where t.id = p_task
+$$;
+
+grant execute on function pg_temp.moved_at_of(uuid) to authenticated;
+
 create function pg_temp.move_as(
   p_caller uuid,
   p_task uuid,
@@ -178,9 +189,12 @@ create function pg_temp.move_as(
 )
 returns void
 language plpgsql as $$
+declare
+  v_version timestamptz;
 begin
+  select t.moved_at into v_version from public.tasks t where t.id = p_task;
   perform pg_temp.as_caller(p_caller);
-  perform public.move_task(p_task, p_to_column);
+  perform public.move_task(p_task, p_to_column, v_version);
   set local role postgres;
 end;
 $$;
@@ -229,7 +243,7 @@ insert into replaced_definers values
   ('private.can_reopen_task(uuid)'),
   ('public.respond_to_slot(uuid, public.slot_state, text)'),
   ('public.hand_back_slot(uuid, text)'),
-  ('public.move_task(uuid, public.task_column)'),
+  ('public.move_task(uuid, public.task_column, timestamp with time zone)'),
   ('public.mark_done(uuid)'),
   ('public.send_back_task(uuid, text)'),
   ('public.reopen_task(uuid)');
@@ -786,7 +800,8 @@ begin
       begin
         case v_command
           when 'move_task' then
-            perform public.move_task(v_tasks[i], 'to_do');
+            perform public.move_task(v_tasks[i], 'to_do',
+                                     pg_temp.moved_at_of(v_tasks[i]));
           when 'respond_to_slot' then
             perform public.respond_to_slot(v_awaiting[i], 'on_it');
           when 'hand_back_slot' then

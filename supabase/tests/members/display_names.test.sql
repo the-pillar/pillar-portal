@@ -14,7 +14,7 @@ begin;
 set local role postgres;
 set local search_path = "$user", public, extensions;
 
-select plan(26);
+select plan(28);
 
 -- Fixtures.
 
@@ -294,6 +294,18 @@ select is(
 select is(
   (select count(*) from public.members m where char_length(m.name) > 100),
   0::bigint, 'no member name is over 100 characters');
+
+-- The name CHECK (members_name_cap): 100 characters are saved, 101 refused.
+select pg_temp.new_member('00000000-0000-4000-a000-0000000000f1', 'cap-name@example.com', null);
+select lives_ok(
+  $$ update public.members set name = repeat('x', 100)
+     where id = '00000000-0000-4000-a000-0000000000f1' $$,
+  'a name of 100 characters is saved');
+select throws_ok(
+  $$ update public.members set name = repeat('x', 101)
+     where id = '00000000-0000-4000-a000-0000000000f1' $$,
+  '23514', 'new row for relation "members" violates check constraint "members_name_length"',
+  'a name of 101 characters is refused by members_name_length');
 
 select * from finish();
 

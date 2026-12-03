@@ -130,9 +130,9 @@ insert into wa_tasks values
    '00000000-0000-4000-a000-000000000008');
 
 insert into public.tasks (id, title, description, owning_desk_id, due_at,
-                          reference_url, created_by, created_at, updated_at)
+                          reference_urls, created_by, created_at, updated_at)
 select task_id, 'Fixture ' || label, 'Fixture description', 'layout',
-       '2026-12-01T00:00:00+08', 'https://example.com/fixture', created_by,
+       '2026-12-01T00:00:00+08', array['https://example.com/fixture'], created_by,
        '2026-10-01T00:00:00+08', '2026-10-01T00:00:00+08'
 from wa_tasks;
 

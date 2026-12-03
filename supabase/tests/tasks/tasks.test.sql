@@ -78,7 +78,7 @@ create function pg_temp.create_task_as(
   p_owning_section_id text,
   p_owning_desk_id text,
   p_slots jsonb,
-  p_reference_url text default null,
+  p_link text default null,
   p_description text default null,
   p_due_at timestamptz default '2026-11-01T00:00:00+08'
 ) returns uuid
@@ -94,7 +94,9 @@ begin
   set local role authenticated;
   select public.create_task(
     p_title, p_description, p_owning_section_id, p_owning_desk_id,
-    p_due_at, p_reference_url, p_slots
+    p_due_at,
+    case when p_link is null then '{}'::text[] else array[p_link] end,
+    p_slots
   ) into v_id;
   set local role postgres;
   return v_id;
@@ -115,20 +117,20 @@ $$;
 
 select is_definer(
   'public', 'create_task',
-  array['text', 'text', 'text', 'text', 'timestamptz', 'text', 'jsonb'],
+  array['text', 'text', 'text', 'text', 'timestamptz', 'text[]', 'jsonb'],
   'public.create_task(...) is security definer'
 );
 
 select function_owner_is(
   'public', 'create_task',
-  array['text', 'text', 'text', 'text', 'timestamptz', 'text', 'jsonb'],
+  array['text', 'text', 'text', 'text', 'timestamptz', 'text[]', 'jsonb'],
   'postgres',
   'public.create_task(...) is owned by postgres'
 );
 
 select is(
   (select p.proconfig from pg_proc p
-   where p.oid = 'public.create_task(text, text, text, text, timestamptz, text, jsonb)'::regprocedure),
+   where p.oid = 'public.create_task(text, text, text, text, timestamptz, text[], jsonb)'::regprocedure),
   array['search_path=""'],
   'public.create_task(...) sets search_path = '''''
 );
@@ -136,7 +138,7 @@ select is(
 select ok(
   has_function_privilege(
     'authenticated',
-    'public.create_task(text, text, text, text, timestamptz, text, jsonb)'::regprocedure,
+    'public.create_task(text, text, text, text, timestamptz, text[], jsonb)'::regprocedure,
     'EXECUTE'
   ),
   'authenticated may EXECUTE create_task'
@@ -145,7 +147,7 @@ select ok(
 select ok(
   not has_function_privilege(
     'anon',
-    'public.create_task(text, text, text, text, timestamptz, text, jsonb)'::regprocedure,
+    'public.create_task(text, text, text, text, timestamptz, text[], jsonb)'::regprocedure,
     'EXECUTE'
   ),
   'anon may not EXECUTE create_task'
@@ -275,9 +277,8 @@ select throws_ok(
   'a slot naming an id with no members row is rejected with tasks.invalid_slot_member'
 );
 
--- The database CHECK backstops on title, description, and reference_url
--- (Zod blocks all three first; the I/O Matrix names the last one the
--- backstop, and the same reasoning covers the other two mirrored limits).
+-- The database CHECK backstops on title and description (Zod blocks both
+-- first). A malformed link is refused by the command itself.
 
 select throws_ok(
   $$ select pg_temp.create_task_as(
@@ -304,8 +305,8 @@ select throws_ok(
        null, 'layout',
        pg_temp.one_slot('00000000-0000-4000-9000-000000000004'),
        'not-a-url') $$,
-  '23514', null,
-  'a malformed reference_url is rejected by tasks_reference_url_format'
+  'P0001', 'tasks.invalid_links',
+  'a malformed link is rejected with tasks.invalid_links'
 );
 
 -- A due date that isn't a real instant (Story 3.9): create_task, unchanged,

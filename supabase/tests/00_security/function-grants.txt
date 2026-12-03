@@ -22,7 +22,7 @@ authenticated private.is_admin()
 authenticated private.is_top_editor()
 
 # tasks_tasks: the only way tasks, task_assignments and activity are written
-authenticated public.create_task(text, text, text, text, timestamp with time zone, text, jsonb)
+# (create_task and update_task are listed under tasks_reference_links)
 
 # tasks_responses_and_moves: the transition helpers (called from RLS and from
 # task_capabilities, which runs with the caller's rights), the two commands,
@@ -31,7 +31,6 @@ authenticated private.is_task_approver(uuid)
 authenticated private.can_respond_to_slot(uuid)
 authenticated private.can_move_task(uuid, task_column)
 authenticated public.respond_to_slot(uuid, slot_state, text)
-authenticated public.move_task(uuid, task_column)
 authenticated public.task_capabilities(uuid[])
 
 # tasks_open_slots: the one definition of an open slot, and the viewer's own
@@ -81,13 +80,13 @@ authenticated public.reopen_task(uuid)
 authenticated public.delete_task(uuid, timestamp with time zone)
 
 # tasks_edit: the approver's edit (private.reassign_slot_member, the reassign
-# branch it shares with reassign_slot, has no grant: only a command calls it)
-authenticated public.update_task(uuid, text, text, timestamp with time zone, text, jsonb)
+# branch it shares with reassign_slot, has no grant: only a command calls it;
+# update_task is listed under tasks_reference_links)
 
 # tasks_reassign: the approver's reassign of one slot, and the picker's load
 # (run with the caller's rights over member_directory and private.open_slots;
-# the replaced update_task and the recreated task_capabilities keep the grants
-# listed above)
+# task_capabilities keeps the grant listed above, and update_task the one
+# under tasks_reference_links)
 authenticated public.reassign_slot(uuid, uuid, timestamp with time zone)
 authenticated public.member_open_slot_counts()
 
@@ -142,8 +141,8 @@ authenticated public.update_member(uuid, text[], text)
 authenticated public.deactivate_member(uuid)
 
 # tasks_reference_links: the list overloads of create_task and update_task
-# (the single-link ones stay until Story 8.12; the link predicates, the
-# backfill and the sync trigger function have no grant)
+# (the link predicates have no grant; the single-link forms went in
+# tasks_contract_redesign)
 authenticated public.create_task(text, text, text, text, timestamp with time zone, text[], jsonb)
 authenticated public.update_task(uuid, text, text, timestamp with time zone, text[], jsonb)
 

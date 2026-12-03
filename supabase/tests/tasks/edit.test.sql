@@ -61,10 +61,10 @@ returns void
 language sql as $$
   insert into public.tasks (
     id, title, description, owning_section_id, owning_desk_id, due_at,
-    reference_url, "column", done_at, created_by, created_at, updated_at
+    reference_urls, "column", done_at, created_by, created_at, updated_at
   )
   values (p_id, 'Fixture task ' || p_id, 'Fixture description', p_section,
-          p_desk, '2026-11-01T00:00:00+08', 'https://example.com/fixture',
+          p_desk, '2026-11-01T00:00:00+08', array['https://example.com/fixture'],
           p_column,
           case when p_column = 'done' then '2026-10-02T09:00:00+08'::timestamptz end,
           '00000000-0000-4000-a000-000000000014',
@@ -253,7 +253,7 @@ create function pg_temp.update_as(
   p_title text,
   p_description text,
   p_due_at timestamptz,
-  p_reference_url text,
+  p_link text,
   p_slots jsonb
 )
 returns boolean
@@ -263,7 +263,10 @@ declare
 begin
   perform pg_temp.as_caller(p_caller);
   v_result := public.update_task(p_task, p_title, p_description, p_due_at,
-                                 p_reference_url, p_slots);
+                                 case when p_link is null
+                                      then '{}'::text[]
+                                      else array[p_link] end,
+                                 p_slots);
   set local role postgres;
   return v_result;
 end;
@@ -313,17 +316,17 @@ $$;
 -- Pins.
 
 select is_definer('public', 'update_task',
-  array['uuid', 'text', 'text', 'timestamp with time zone', 'text', 'jsonb'],
+  array['uuid', 'text', 'text', 'timestamp with time zone', 'text[]', 'jsonb'],
   'public.update_task(...) is security definer');
 select function_owner_is('public', 'update_task',
-  array['uuid', 'text', 'text', 'timestamp with time zone', 'text', 'jsonb'], 'postgres',
+  array['uuid', 'text', 'text', 'timestamp with time zone', 'text[]', 'jsonb'], 'postgres',
   'public.update_task(...) is owned by postgres');
 select function_returns('public', 'update_task',
-  array['uuid', 'text', 'text', 'timestamp with time zone', 'text', 'jsonb'], 'boolean',
+  array['uuid', 'text', 'text', 'timestamp with time zone', 'text[]', 'jsonb'], 'boolean',
   'public.update_task(...) returns boolean');
 select is(
   (select p.proconfig from pg_proc p
-   where p.oid = 'public.update_task(uuid, text, text, timestamptz, text, jsonb)'::regprocedure),
+   where p.oid = 'public.update_task(uuid, text, text, timestamptz, text[], jsonb)'::regprocedure),
   array['search_path=""'],
   'public.update_task(...) sets search_path = '''''
 );
@@ -333,7 +336,7 @@ select is(
 -- other.
 create temp table update_task_def as
 select pg_get_functiondef(
-  'public.update_task(uuid, text, text, timestamptz, text, jsonb)'::regprocedure
+  'public.update_task(uuid, text, text, timestamptz, text[], jsonb)'::regprocedure
 ) as def;
 
 select ok(
@@ -507,7 +510,7 @@ begin
     set local role authenticated;
     begin
       perform public.update_task(e.task_id, 'Edited by ' || e.label, null,
-                                 '2026-11-05T17:00:00+08', null, v_slots[i]);
+                                 '2026-11-05T17:00:00+08', '{}'::text[], v_slots[i]);
       v_result := 'ok';
     exception when others then
       v_result := sqlstate || ' ' || sqlerrm;
@@ -575,12 +578,12 @@ select is(
 );
 
 select results_eq(
-  $$ select t.title, t.description, t.due_at, t.reference_url,
+  $$ select t.title, t.description, t.due_at, t.reference_urls[1],
             t.updated_at = now(),
             (to_jsonb(t) - 'title' - 'description' - 'due_at'
-               - 'reference_url' - 'reference_urls' - 'updated_at' - 'updated_by')
+               - 'reference_urls' - 'updated_at' - 'updated_by')
               = (select to_jsonb(b) - 'title' - 'description' - 'due_at'
-                   - 'reference_url' - 'reference_urls' - 'updated_at' - 'updated_by'
+                   - 'reference_urls' - 'updated_at' - 'updated_by'
                  from b01_before b)
      from public.tasks t
      where t.id = '00000000-0000-4000-b000-000000000001' $$,
@@ -626,7 +629,7 @@ select is(
 );
 
 select results_eq(
-  $$ select t.title, t.description, t.reference_url, t."column"::text,
+  $$ select t.title, t.description, t.reference_urls[1], t."column"::text,
             t.done_at, t.owning_desk_id
      from public.tasks t
      where t.id = '00000000-0000-4000-b000-000000000002' $$,
@@ -686,7 +689,7 @@ begin
     begin
       perform public.update_task('00000000-0000-4000-b000-000000000002',
                                  'Done task, refused', null,
-                                 '2026-11-06T09:00:00+08', null, r.slots);
+                                 '2026-11-06T09:00:00+08', '{}'::text[], r.slots);
       v_results := v_results || 'ok'::text;
     exception when others then
       v_results := v_results || (sqlstate || ' ' || sqlerrm);
@@ -969,7 +972,7 @@ select throws_ok(
   format(
     $f$ select pg_temp.query_as(%L,
           $q$ select public.create_task('Duplicate pair', null, null, 'layout',
-                '2026-11-05T17:00:00+08', null,
+                '2026-11-05T17:00:00+08', '{}'::text[],
                 %s::jsonb)::text $q$) $f$,
     '00000000-0000-4000-a000-000000000004',
     quote_literal(jsonb_build_array(
@@ -1130,7 +1133,7 @@ begin
     begin
       perform public.update_task('00000000-0000-4000-b000-000000000001',
                                  'Refused title', null,
-                                 '2026-11-09T09:00:00+08', null, r.slots);
+                                 '2026-11-09T09:00:00+08', '{}'::text[], r.slots);
       v_results := v_results || 'ok'::text;
     exception when others then
       v_results := v_results || (sqlstate || ' ' || sqlerrm);
@@ -1380,9 +1383,9 @@ select ok(
 
 select ok(
   has_function_privilege('authenticated',
-    'public.update_task(uuid, text, text, timestamptz, text, jsonb)', 'EXECUTE')
+    'public.update_task(uuid, text, text, timestamptz, text[], jsonb)', 'EXECUTE')
   and not has_function_privilege('anon',
-    'public.update_task(uuid, text, text, timestamptz, text, jsonb)', 'EXECUTE'),
+    'public.update_task(uuid, text, text, timestamptz, text[], jsonb)', 'EXECUTE'),
   'authenticated may execute update_task, anon may not'
 );
 
