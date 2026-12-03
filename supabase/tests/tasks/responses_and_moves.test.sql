@@ -177,17 +177,31 @@ create function pg_temp.move_as(
 )
 returns void
 language plpgsql as $$
+declare
+  v_version timestamptz;
 begin
+  select t.moved_at into v_version from public.tasks t where t.id = p_task;
   perform set_config(
     'request.jwt.claims',
     jsonb_build_object('sub', p_caller, 'role', 'authenticated')::text,
     true
   );
   set local role authenticated;
-  perform public.move_task(p_task, p_to_column);
+  perform public.move_task(p_task, p_to_column, v_version);
   set local role postgres;
 end;
 $$;
+
+-- A task's current version, read past RLS so a probe running as another
+-- caller still sends the version the task has.
+create function pg_temp.moved_at_of(p_task uuid)
+returns timestamptz
+language sql
+security definer as $$
+  select t.moved_at from public.tasks t where t.id = p_task
+$$;
+
+grant execute on function pg_temp.moved_at_of(uuid) to authenticated;
 
 create function pg_temp.create_task_as(p_caller uuid, p_title text, p_slots jsonb)
 returns uuid
@@ -202,7 +216,7 @@ begin
   );
   set local role authenticated;
   select public.create_task(
-    p_title, null, null, 'layout', '2026-11-01T00:00:00+08', null, p_slots
+    p_title, null, null, 'layout', '2026-11-01T00:00:00+08', '{}'::text[], p_slots
   ) into v_id;
   set local role postgres;
   return v_id;
@@ -248,16 +262,16 @@ select is(
 );
 
 select is_definer(
-  'public', 'move_task', array['uuid', 'task_column'],
+  'public', 'move_task', array['uuid', 'task_column', 'timestamp with time zone'],
   'public.move_task(...) is security definer'
 );
 select function_owner_is(
-  'public', 'move_task', array['uuid', 'task_column'], 'postgres',
+  'public', 'move_task', array['uuid', 'task_column', 'timestamp with time zone'], 'postgres',
   'public.move_task(...) is owned by postgres'
 );
 select is(
   (select p.proconfig from pg_proc p
-   where p.oid = 'public.move_task(uuid, public.task_column)'::regprocedure),
+   where p.oid = 'public.move_task(uuid, public.task_column, timestamptz)'::regprocedure),
   array['search_path=""'],
   'public.move_task(...) sets search_path = '''''
 );
@@ -326,7 +340,7 @@ select ok(
   'public.respond_to_slot(...) locks the slot FOR UPDATE'
 );
 select ok(
-  pg_get_functiondef('public.move_task(uuid, public.task_column)'::regprocedure)
+  pg_get_functiondef('public.move_task(uuid, public.task_column, timestamptz)'::regprocedure)
     ~* 'for\s+update',
   'public.move_task(...) locks the task FOR UPDATE'
 );
@@ -950,7 +964,7 @@ begin
           from public.task_capabilities(array[v_task]) k
         ), false);
         begin
-          perform public.move_task(v_task, v_column);
+          perform public.move_task(v_task, v_column, pg_temp.moved_at_of(v_task));
           raise exception using errcode = 'P0001', message = 'probe.accepted';
         exception when raise_exception then
           v_accepted := sqlerrm = 'probe.accepted';

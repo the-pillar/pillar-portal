@@ -25,23 +25,19 @@ import {
 import type { SlotState, TaskColumn } from "./status"
 
 type Functions = Database["public"]["Functions"]
-type ListArgs<A> = Extract<A, { reference_urls: string[] }>
 
-// The list overloads' Args, with only the parameters whose SQL type allows a
+// The commands' Args, with only the parameters whose SQL type allows a
 // null widened: the generator can't see that a plpgsql parameter accepts one,
 // though create_task and update_task treat a null in each as meaningful.
-// `satisfies` refuses a wrong overload and any missing or extra key.
+// `satisfies` refuses any missing or extra key.
 type Nullable<A, K extends keyof A> = Omit<A, K> & {
   [P in K]: A[P] | null
 }
 type CreateTaskArgs = Nullable<
-  ListArgs<Functions["create_task"]["Args"]>,
+  Functions["create_task"]["Args"],
   "description" | "owning_section_id" | "owning_desk_id"
 >
-type UpdateTaskArgs = Nullable<
-  ListArgs<Functions["update_task"]["Args"]>,
-  "description"
->
+type UpdateTaskArgs = Nullable<Functions["update_task"]["Args"], "description">
 
 type WidenedArgs = { create_task: CreateTaskArgs; update_task: UpdateTaskArgs }
 
@@ -49,8 +45,8 @@ type WidenedArgs = { create_task: CreateTaskArgs; update_task: UpdateTaskArgs }
 // express them: this helper holds the only `as` in these RPC args.
 function rpcArgs<N extends keyof WidenedArgs>(
   args: WidenedArgs[N]
-): ListArgs<Functions[N]["Args"]> {
-  return args as ListArgs<Functions[N]["Args"]>
+): Functions[N]["Args"] {
+  return args as Functions[N]["Args"]
 }
 
 // AD-3's result shape, shared by every action in the slice.

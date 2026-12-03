@@ -45,6 +45,17 @@ begin
 end;
 $$;
 
+-- A task's current version, read past RLS so a probe running as another
+-- caller still sends the version the task has.
+create function pg_temp.moved_at_of(p_task uuid)
+returns timestamptz
+language sql
+security definer as $$
+  select t.moved_at from public.tasks t where t.id = p_task
+$$;
+
+grant execute on function pg_temp.moved_at_of(uuid) to authenticated;
+
 -- Every fixture task was last changed on Oct 1. A Done task carries done_at
 -- (tasks_done_at_matches_column).
 create function pg_temp.new_task(
@@ -57,10 +68,10 @@ returns void
 language sql as $$
   insert into public.tasks (
     id, title, description, owning_section_id, owning_desk_id, due_at,
-    reference_url, "column", done_at, created_by, created_at, updated_at
+    reference_urls, "column", done_at, created_by, created_at, updated_at
   )
   values (p_id, 'Fixture task ' || p_id, 'Fixture description', p_section,
-          p_desk, '2026-11-01T00:00:00+08', 'https://example.com/fixture',
+          p_desk, '2026-11-01T00:00:00+08', array['https://example.com/fixture'],
           p_column,
           case when p_column = 'done' then '2026-10-02T09:00:00+08'::timestamptz end,
           '00000000-0000-4000-a000-000000000014',
@@ -972,7 +983,7 @@ select lives_ok(
 
 select lives_ok(
   $$ select pg_temp.exec_as('00000000-0000-4000-a000-000000000012',
-       $q$ select public.move_task('00000000-0000-4000-b000-000000000010', 'for_review') $q$) $$,
+       $q$ select public.move_task('00000000-0000-4000-b000-000000000010', 'for_review', pg_temp.moved_at_of('00000000-0000-4000-b000-000000000010')) $q$) $$,
   'and moves the task to For Review'
 );
 
@@ -1028,7 +1039,7 @@ select lives_ok(
 
 select lives_ok(
   $$ select pg_temp.exec_as('00000000-0000-4000-a000-000000000012',
-       $q$ select public.move_task('00000000-0000-4000-b000-000000000011', 'for_review') $q$) $$,
+       $q$ select public.move_task('00000000-0000-4000-b000-000000000011', 'for_review', pg_temp.moved_at_of('00000000-0000-4000-b000-000000000011')) $q$) $$,
   'and moves it to For Review'
 );
 

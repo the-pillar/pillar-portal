@@ -13,7 +13,7 @@ begin;
 set local role postgres;
 set local search_path = "$user", public, extensions;
 
-select plan(99);
+select plan(96);
 
 -- Fixtures.
 
@@ -176,22 +176,6 @@ language sql as $$
   where a.task_id = p_task
     and a.id <> p_left_out
     and a.id is distinct from p_left_out_2
-$$;
-
-create function pg_temp.update_old_as(p_caller uuid, p_task uuid, p_slots jsonb)
-returns boolean
-language plpgsql as $$
-declare
-  t public.tasks%rowtype;
-  v boolean;
-begin
-  select * into t from public.tasks where id = p_task;
-  perform pg_temp.as_caller(p_caller);
-  select public.update_task(p_task, t.title, t.description, t.due_at,
-                            t.reference_url, p_slots) into v;
-  set local role postgres;
-  return v;
-end;
 $$;
 
 create function pg_temp.update_list_as(p_caller uuid, p_task uuid, p_slots jsonb)
@@ -649,34 +633,21 @@ select pg_temp.remove_as('00000000-0000-4000-a000-000000000004',
 select is(pg_temp.slots_digest(), (select d from slots_pair_before),
   'an add and a remove change no task_assignments row');
 
--- update_task, both overloads. c6 holds four links (a03 holds it).
+-- update_task. c6 holds four links (a03 holds it).
 
-select throws_ok(
-  $$ select pg_temp.update_old_as('00000000-0000-4000-a000-000000000004',
-       '00000000-0000-4000-b000-000000000001',
-       pg_temp.slots_without('00000000-0000-4000-b000-000000000001',
-                             '00000000-0000-4000-c000-000000000006')) $$,
-  'P0001', 'tasks.slot_has_links', 'the single-link update_task refuses a slot with links left out');
 select throws_ok(
   $$ select pg_temp.update_list_as('00000000-0000-4000-a000-000000000004',
        '00000000-0000-4000-b000-000000000001',
        pg_temp.slots_without('00000000-0000-4000-b000-000000000001',
                              '00000000-0000-4000-c000-000000000006')) $$,
-  'P0001', 'tasks.slot_has_links', 'the list update_task refuses it too');
-select is(
-  pg_temp.error_of(format('select pg_temp.update_old_as(%L, %L, %L::jsonb)',
-    '00000000-0000-4000-a000-000000000004', '00000000-0000-4000-b000-000000000001',
-    pg_temp.slots_without('00000000-0000-4000-b000-000000000001',
-                          '00000000-0000-4000-c000-000000000006'))),
-  'tasks.slot_has_links {"role": "photojournalist"}',
-  'the refusal carries the slot''s role (single-link)');
+  'P0001', 'tasks.slot_has_links', 'update_task refuses a slot with links left out');
 select is(
   pg_temp.error_of(format('select pg_temp.update_list_as(%L, %L, %L::jsonb)',
     '00000000-0000-4000-a000-000000000004', '00000000-0000-4000-b000-000000000001',
     pg_temp.slots_without('00000000-0000-4000-b000-000000000001',
                           '00000000-0000-4000-c000-000000000006'))),
   'tasks.slot_has_links {"role": "photojournalist"}',
-  'the refusal carries the slot''s role (list)');
+  'the refusal carries the slot''s role');
 select is(
   pg_temp.error_of(format('select pg_temp.update_list_as(%L, %L, %L::jsonb)',
     '00000000-0000-4000-a000-000000000004', '00000000-0000-4000-b000-000000000001',
@@ -720,17 +691,11 @@ select pg_temp.slots_without('00000000-0000-4000-b000-000000000001',
                           where a.id = '00000000-0000-4000-c000-000000000006')))
        as slots;
 select is(
-  pg_temp.error_of(format('select pg_temp.update_old_as(%L, %L, %L::jsonb)',
-    '00000000-0000-4000-a000-000000000004', '00000000-0000-4000-b000-000000000001',
-    (select slots from rerole))),
-  'tasks.slot_has_links {"role": "photojournalist"}',
-  'a re-role sent as the form sends it is refused (single-link)');
-select is(
   pg_temp.error_of(format('select pg_temp.update_list_as(%L, %L, %L::jsonb)',
     '00000000-0000-4000-a000-000000000004', '00000000-0000-4000-b000-000000000001',
     (select slots from rerole))),
   'tasks.slot_has_links {"role": "photojournalist"}',
-  'a re-role sent as the form sends it is refused (list)');
+  'a re-role sent as the form sends it is refused');
 
 select is(
   pg_temp.update_list_as('00000000-0000-4000-a000-000000000004',
