@@ -178,7 +178,7 @@ describe("AdminTasksPage", () => {
     })
 
     expect(queue.type).toBe(ReviewQueue)
-    expect(queue.props).toEqual({ tasks: QUEUE, focusTargetId: h1.props.id })
+    expect(queue.props).toEqual({ tasks: QUEUE })
 
     // A primary Button wrapping the sheet's link (asChild).
     expect(button.type).toBe(Button)

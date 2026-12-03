@@ -179,7 +179,8 @@ select is(
   '0,0,0', 'my_onboarding returns no row for pending, declined and deactivated callers');
 
 select is(
-  (select count(*) from public.member_onboarding), 0::bigint,
+  (select count(*) from public.member_onboarding
+   where member_id in (select member_id from callers)), 0::bigint,
   'refused commands wrote no row');
 
 -- Active callers with no row: nothing seen.

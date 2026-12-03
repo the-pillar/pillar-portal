@@ -26,7 +26,6 @@
   --color-body-muted: #6b665e; /* DESIGN.md muted-foreground */
   --color-hairline: #e6ded0; /* DESIGN.md border */
   --color-field-edge: #86817a; /* DESIGN.md input */
-  --color-card-edge: #f1f1f1;
   --color-list-ink: #3a352e; /* text on tan pills, the neutral due chip */
   --color-chip-fill: #f3efe8; /* neutral due chip on a card */
   --color-chip-edge: #d9cdb8; /* idle filter-chip outline; decorative */
@@ -84,7 +83,7 @@
   --radius-full: 9999px;
 
   /* Named spacing (Tailwind's 4-based scale is inherited) */
-  --spacing-card-padding: 14px; /* until Story 8.6 restyles the task card */
+  --spacing-card-padding: 14px; /* cards and panels, the task card included */
   --spacing-card-padding-y: 10px;
   --spacing-card-padding-x: 12px;
   --spacing-card-gap: 8px;
