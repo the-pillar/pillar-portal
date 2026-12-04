@@ -103,7 +103,8 @@ export function StartSemesterForm({ current }: { current: TermKey | null }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Start {termLabel(term)}?</AlertDialogTitle>
             <AlertDialogDescription>
-              It becomes the current semester.
+              It becomes the current semester. Uploads stay closed until you set
+              its collection window.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

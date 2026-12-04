@@ -50,7 +50,11 @@ describe("StartSemesterForm", () => {
     expect(
       await screen.findByText("Start 1st semester 2026-2027?")
     ).toBeVisible()
-    expect(screen.getByText("It becomes the current semester.")).toBeVisible()
+    expect(
+      screen.getByText(
+        "It becomes the current semester. Uploads stay closed until you set its collection window."
+      )
+    ).toBeVisible()
     expect(createTermAction).not.toHaveBeenCalled()
 
     const buttons = screen.getAllByRole("button", { name: "Start semester" })

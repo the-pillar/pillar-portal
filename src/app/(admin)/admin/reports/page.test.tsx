@@ -1,9 +1,13 @@
 import type { ReactElement } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-const { getCurrentTerm, requireAdmin } = vi.hoisted(() => ({
+const { getCurrentTerm, requireAdmin, windowStatus } = vi.hoisted(() => ({
   getCurrentTerm: vi.fn(),
   requireAdmin: vi.fn(),
+  windowStatus: vi.fn(
+    (...[opensAt, closesAt]: [string | null, string | null, Date]) =>
+      opensAt && closesAt ? "[status]" : null
+  ),
 }))
 
 vi.mock("@/features/reports", () => ({
@@ -11,6 +15,7 @@ vi.mock("@/features/reports", () => ({
   formatWindowTime: (instant: string) => `<${instant}>`,
   termLabel: (t: { academicYear: string; semester: string }) =>
     `${t.semester} ${t.academicYear}`,
+  windowStatus,
   ReportWindowForm: () => "[window form]",
   StartSemesterForm: () => "[start form]",
 }))
@@ -67,6 +72,12 @@ describe("AdminReportsPage", () => {
     expect(text).toContain("Start new semester")
     expect(text).toContain("[window form]")
     expect(text).toContain("[start form]")
+    expect(text).toContain("[status]")
+    expect(windowStatus).toHaveBeenCalledWith(
+      TERM.opensAt,
+      TERM.closesAt,
+      expect.any(Date)
+    )
     expect(text).toContain("1st_sem 2026-2027")
     expect(text).toContain(
       "Opens <2026-12-01T00:00:00Z> · Closes <2026-12-15T09:30:00Z>"
@@ -77,9 +88,9 @@ describe("AdminReportsPage", () => {
     requireAdmin.mockResolvedValue({})
     getCurrentTerm.mockResolvedValue({ ...TERM, opensAt: null, closesAt: null })
 
-    expect(textOf(await AdminReportsPage())).toContain(
-      "Collection window not set — uploads stay closed."
-    )
+    const text = textOf(await AdminReportsPage())
+    expect(text).toContain("Collection window not set — uploads stay closed.")
+    expect(text).not.toContain("[status]")
   })
 
   it("with no term, shows only the start form", async () => {

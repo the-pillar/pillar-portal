@@ -6,6 +6,7 @@ import {
   ReportWindowForm,
   StartSemesterForm,
   termLabel,
+  windowStatus,
 } from "@/features/reports"
 
 import { requireAdmin } from "../../require-admin"
@@ -20,6 +21,9 @@ export const metadata: Metadata = {
 export default async function AdminReportsPage() {
   await requireAdmin()
   const term = await getCurrentTerm()
+  const status = term
+    ? windowStatus(term.opensAt, term.closesAt, new Date())
+    : null
 
   return (
     <>
@@ -34,6 +38,9 @@ export default async function AdminReportsPage() {
                 ? `Opens ${formatWindowTime(term.opensAt)} · Closes ${formatWindowTime(term.closesAt)}`
                 : "Collection window not set — uploads stay closed."}
             </p>
+            {status ? (
+              <p className="mt-1 text-sm font-semibold">{status}</p>
+            ) : null}
             <h2 className="mt-6 text-lg font-semibold">Collection window</h2>
             <ReportWindowForm
               key={`${term.opensAt}|${term.closesAt}`}

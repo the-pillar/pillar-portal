@@ -190,6 +190,23 @@ export function shiftDay(dayKey: string, delta: number): string {
   return format(calendarDate(y, m, d + delta), "yyyy-MM-dd")
 }
 
+/**
+ * How many Manila calendar days `to` falls after `from` (negative when
+ * before): 0 on the same Manila day, 1 when `to` is the next day, whatever
+ * the hours. Counts on day keys, so the process's own timezone never matters.
+ */
+export function phtDaysBetween(
+  from: Date | string | number,
+  to: Date | string | number
+): number {
+  const [fy, fm, fd] = dayParts(phtDayKey(from))
+  const [ty, tm, td] = dayParts(phtDayKey(to))
+  return Math.round(
+    (calendarDate(ty, tm, td).getTime() - calendarDate(fy, fm, fd).getTime()) /
+      86_400_000
+  )
+}
+
 /** The weekday of a `YYYY-MM-DD` day: 0 for Sunday through 6 for Saturday. */
 export function dayOfWeek(dayKey: string): number {
   const [y, m, d] = dayParts(dayKey)
