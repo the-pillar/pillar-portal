@@ -16,6 +16,7 @@ import {
   utcToPhtInput,
   weekdayShort,
   isBeforePhtHour,
+  phtDaysBetween,
 } from "./time"
 
 // Every test here must pass whatever the process's own timezone is, so every
@@ -328,6 +329,26 @@ describe.each(ZONES)("with TZ=%s", (zone, januaryOffset) => {
 
     it("names a day Manila skipped, as the calendar date it is", () => {
       expect(phtDayLabel("1844-12-31")).toBe("Tue, Dec 31")
+    })
+  })
+
+  describe("phtDaysBetween", () => {
+    it("counts Manila calendar days, not 24-hour spans", () => {
+      // 11:59 PM and 12:01 AM PHT the next day are one day apart.
+      expect(
+        phtDaysBetween("2026-12-07T15:59:00Z", "2026-12-07T16:01:00Z")
+      ).toBe(1)
+      // 12:01 AM and 11:59 PM PHT the same day are the same day.
+      expect(
+        phtDaysBetween("2026-12-06T16:01:00Z", "2026-12-07T15:59:00Z")
+      ).toBe(0)
+      expect(
+        phtDaysBetween("2026-12-19T09:00:00Z", "2026-12-07T00:00:00Z")
+      ).toBe(-12)
+      // Across a month and a year.
+      expect(
+        phtDaysBetween("2026-12-31T04:00:00Z", "2027-01-01T04:00:00Z")
+      ).toBe(1)
     })
   })
 
