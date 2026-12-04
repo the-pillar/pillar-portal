@@ -46,6 +46,7 @@ describe("AdminTabs", () => {
       ["Home", "/admin"],
       ["Board", "/dashboard?view=board"],
       ["Tasks", "/admin/tasks"],
+      ["Reports", "/admin/reports"],
       ["Members", "/admin/members"],
     ])
     expect(await axeViolations(container)).toEqual([])
@@ -91,7 +92,7 @@ describe("AdminTabs", () => {
     usePathname.mockReturnValue(pathname)
     render(<AdminTabs />)
 
-    for (const name of ["Home", "Board", "Tasks", "Members"]) {
+    for (const name of ["Home", "Board", "Tasks", "Reports", "Members"]) {
       if (name === current) {
         expect(tab(name)).toHaveAttribute("aria-current", "page")
         expect(tab(name)).toHaveClass("bg-white", "text-navy")

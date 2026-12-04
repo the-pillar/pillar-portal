@@ -118,6 +118,7 @@ describe("AdminShell", () => {
       ["Home", "/admin"],
       ["Board", "/dashboard?view=board"],
       ["Tasks", "/admin/tasks"],
+      ["Reports", "/admin/reports"],
       ["Members", "/admin/members"],
     ])
     expect(links[0]).not.toHaveAttribute("aria-current")
@@ -139,7 +140,7 @@ describe("AdminShell", () => {
 
       for (const navName of ["Admin", "Admin areas"]) {
         const nav = screen.getByRole("navigation", { name: navName })
-        for (const name of ["Home", "Board", "Tasks", "Members"]) {
+        for (const name of ["Home", "Board", "Tasks", "Reports", "Members"]) {
           const link = within(nav).getByRole("link", { name })
           if (name === current) {
             expect(link).toHaveAttribute("aria-current", "page")
@@ -163,7 +164,7 @@ describe("AdminShell", () => {
       within(tabs)
         .getAllByRole("link")
         .map((link) => link.textContent)
-    ).toEqual(["Home", "Board", "Tasks", "Members"])
+    ).toEqual(["Home", "Board", "Tasks", "Reports", "Members"])
     // The avatar menu's trigger is the header's only button.
     expect(
       within(header)

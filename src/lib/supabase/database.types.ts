@@ -762,6 +762,74 @@ export type Database = {
           },
         ]
       }
+      terms: {
+        Row: {
+          academic_year: string
+          closes_at: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          is_current: boolean
+          opens_at: string | null
+          semester: Database["public"]["Enums"]["semester"]
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          academic_year: string
+          closes_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_current?: boolean
+          opens_at?: string | null
+          semester: Database["public"]["Enums"]["semester"]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          academic_year?: string
+          closes_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_current?: boolean
+          opens_at?: string | null
+          semester?: Database["public"]["Enums"]["semester"]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "terms_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "member_directory"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "terms_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "terms_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "member_directory"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "terms_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       member_directory: {
@@ -821,6 +889,13 @@ export type Database = {
           reference_urls: string[]
           slots: Json
           title: string
+        }
+        Returns: string
+      }
+      create_term: {
+        Args: {
+          academic_year: string
+          semester: Database["public"]["Enums"]["semester"]
         }
         Returns: string
       }
@@ -1002,6 +1077,10 @@ export type Database = {
         Args: { member_id: string; name: string }
         Returns: string
       }
+      set_report_window: {
+        Args: { closes_at: string; opens_at: string }
+        Returns: undefined
+      }
       sweep_shared_sessions: { Args: never; Returns: number }
       task_capabilities: {
         Args: { ids: string[] }
@@ -1070,6 +1149,7 @@ export type Database = {
         | "photojournalist"
         | "broadcast_journalist"
         | "videojournalist"
+      semester: "1st_sem" | "2nd_sem"
       slot_state: "awaiting_response" | "on_it" | "needs_reassignment"
       task_column: "to_do" | "doing" | "for_review" | "done"
     }
@@ -1233,6 +1313,7 @@ export const Constants = {
         "broadcast_journalist",
         "videojournalist",
       ],
+      semester: ["1st_sem", "2nd_sem"],
       slot_state: ["awaiting_response", "on_it", "needs_reassignment"],
       task_column: ["to_do", "doing", "for_review", "done"],
     },

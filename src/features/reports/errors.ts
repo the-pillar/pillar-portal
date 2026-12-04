@@ -1,0 +1,20 @@
+// Error codes the reports slice's actions return, and the copy each shows.
+// Raw database errors never reach the UI; any code not listed is
+// `reports.save_failed`. EXPERIENCE.md has no copy for these yet, so the
+// lines are first-draft.
+export const REPORT_ERROR_COPY = {
+  "auth.not_active": "Sign in to do that.",
+  "reports.term_exists": "That semester already exists.",
+  "reports.term_not_later": "Start a semester after the current one.",
+  "reports.invalid_year": "Enter the school year like 2026-2027.",
+  "reports.window_order": "The window has to close after it opens.",
+  "reports.no_current_term": "Start a semester first.",
+  "reports.not_admin": "Only the Editorial Board can do that.",
+  "reports.save_failed": "Couldn't save — try again.",
+} as const
+
+export type ReportErrorCode = keyof typeof REPORT_ERROR_COPY
+
+export function reportErrorMessage(code: ReportErrorCode): string {
+  return REPORT_ERROR_COPY[code]
+}

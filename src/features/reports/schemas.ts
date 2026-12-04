@@ -1,0 +1,54 @@
+import { z } from "zod"
+
+import { DATETIME_LOCAL_PATTERN, phtInputToUtc } from "@/lib/time"
+
+import { SEMESTERS } from "./terms"
+
+const YEAR_PATTERN = /^(\d{4})-(\d{4})$/
+
+/** A new semester: school year "2026-2027" and the semester. */
+export const termCreateSchema = z.object({
+  academicYear: z
+    .string()
+    .trim()
+    .refine((year) => {
+      const match = YEAR_PATTERN.exec(year)
+      return match !== null && Number(match[2]) === Number(match[1]) + 1
+    }, "reports.invalid_year"),
+  semester: z.enum(SEMESTERS as [string, ...string[]]),
+})
+
+export type TermCreateInput = z.infer<typeof termCreateSchema>
+
+function instantOf(value: string): number | null {
+  try {
+    return phtInputToUtc(value).getTime()
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The collection window as entered: two Philippine-time datetime-local
+ * values, the second after the first.
+ */
+export const reportWindowSchema = z
+  .object({
+    opensAt: z.string().regex(DATETIME_LOCAL_PATTERN),
+    closesAt: z.string().regex(DATETIME_LOCAL_PATTERN),
+  })
+  .superRefine((input, ctx) => {
+    const opens = instantOf(input.opensAt)
+    const closes = instantOf(input.closesAt)
+    if (opens === null || closes === null) {
+      ctx.addIssue({ code: "custom", path: ["opensAt"], message: "invalid" })
+    } else if (closes <= opens) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["closesAt"],
+        message: "reports.window_order",
+      })
+    }
+  })
+
+export type ReportWindowInput = z.infer<typeof reportWindowSchema>
