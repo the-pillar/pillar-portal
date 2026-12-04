@@ -2,13 +2,22 @@
 
 import { revalidatePath } from "next/cache"
 
+import {
+  discardUpload,
+  type FileErrorCode,
+  promoteUpload,
+} from "@/features/files"
 import { mapCommandError } from "@/lib/map-command-error"
-import { ADMIN_AREA } from "@/lib/revalidate-paths"
+import { ADMIN_AREA, MEMBER_AREA } from "@/lib/revalidate-paths"
 import { createClient } from "@/lib/supabase/server"
 import { phtInputToUtc } from "@/lib/time"
 
 import type { ReportErrorCode } from "./errors"
-import { reportWindowSchema, termCreateSchema } from "./schemas"
+import {
+  reportUploadIdSchema,
+  reportWindowSchema,
+  termCreateSchema,
+} from "./schemas"
 import type { Semester } from "./terms"
 
 // AD-3's result shape.
@@ -104,5 +113,69 @@ export async function setReportWindowAction(
   }
 
   revalidatePath(ADMIN_AREA, "layout")
+  return { ok: true }
+}
+
+// What record_report_file raises that the uploader has copy for. Anything else
+// is `files.upload_failed`, recorded after the response.
+const RECORD_ERROR_CODES: ReadonlySet<FileErrorCode> = new Set([
+  "auth.not_active",
+  "files.not_found",
+  "reports.exists",
+  "reports.window_closed",
+])
+
+export type ReportUploadResult =
+  { ok: true } | { ok: false; code: FileErrorCode }
+
+/**
+ * Finalizes a report upload (AD-10): the files slice reads the staging bytes,
+ * validates them by content and promotes them under the path the database
+ * derived; then record_report_file, under the member's session, decides
+ * whether the report may be recorded. If it refuses, both objects are
+ * deleted and nothing is recorded; on success the staging object goes and the
+ * member area re-reads.
+ */
+export async function finalizeReportUploadAction(
+  uploadId: unknown
+): Promise<ReportUploadResult> {
+  const parsed = reportUploadIdSchema.safeParse(uploadId)
+  if (!parsed.success) return { ok: false, code: "files.not_found" }
+
+  const promoted = await promoteUpload(parsed.data)
+  if (!promoted.ok) return { ok: false, code: promoted.code }
+
+  const supabase = await createClient()
+  const { error } = await supabase.rpc("record_report_file", {
+    upload_id: parsed.data,
+  })
+  if (error) {
+    // The response may be lost after the commit: if a report already holds
+    // the promoted path the record succeeded. Delete the promoted object only
+    // when the re-read shows none does; if the re-read fails, keep it.
+    const { data: row, error: readError } = await supabase
+      .from("accomplishment_reports")
+      .select("id")
+      .eq("file_path", promoted.path)
+      .maybeSingle()
+    if (!row) {
+      if (!readError) await discardUpload(parsed.data, promoted.path)
+      return {
+        ok: false,
+        code: mapCommandError(
+          error,
+          RECORD_ERROR_CODES,
+          "files.upload_failed",
+          {
+            route: "action finalizeReportUploadAction",
+            entityType: "report",
+          }
+        ),
+      }
+    }
+  }
+
+  await discardUpload(parsed.data)
+  revalidatePath(MEMBER_AREA, "layout")
   return { ok: true }
 }

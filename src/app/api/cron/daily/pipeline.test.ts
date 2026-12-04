@@ -1,8 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const { drainOutbox } = vi.hoisted(() => ({ drainOutbox: vi.fn() }))
+const { drainOutbox, sweepStaging } = vi.hoisted(() => ({
+  drainOutbox: vi.fn(),
+  sweepStaging: vi.fn(),
+}))
 
 vi.mock("@/features/email", () => ({ drainOutbox }))
+vi.mock("@/features/files", () => ({ sweepStaging }))
 vi.mock("@/lib/record-error-event", () => ({
   errorCodeOf: (error: unknown) =>
     (error as { code?: string } | null)?.code ?? "unknown",
@@ -36,6 +40,8 @@ const happy = {
 }
 
 beforeEach(() => {
+  sweepStaging.mockReset()
+  sweepStaging.mockResolvedValue({ stagingDeleted: 4, intentsDeleted: 6 })
   drainOutbox.mockReset()
   drainOutbox.mockResolvedValue({
     claimed: 3,
@@ -105,7 +111,11 @@ describe("runDailyJob", () => {
         run_id: 41,
         step: "sweep",
         status: "ok",
-        detail: { sessions_deleted: 2 },
+        detail: {
+          sessions_deleted: 2,
+          staging_deleted: 4,
+          intents_deleted: 6,
+        },
       }),
       expect.objectContaining({
         run_id: 41,
@@ -179,6 +189,24 @@ describe("runDailyJob", () => {
       args: { id: 41, status: "failed", detail: { failed_steps: 1 } },
     })
     expect(drainOutbox).toHaveBeenCalledOnce()
+  })
+
+  it("fails the sweep step when the files sweep throws, and still runs retention", async () => {
+    const fault = { code: "storage" }
+    sweepStaging.mockRejectedValue(fault)
+    const { client } = admin(happy)
+    const recordFault = vi.fn()
+
+    const run = await runDailyJob(client, Date.now(), { recordFault })
+
+    expect(run).toMatchObject({
+      status: "failed",
+      steps: expect.arrayContaining([
+        expect.objectContaining({ name: "sweep", status: "failed" }),
+        expect.objectContaining({ name: "retention", status: "ok" }),
+      ]),
+    })
+    expect(recordFault).toHaveBeenCalledWith(fault, "cron daily sweep")
   })
 
   it("fails the drain step, and the run, when the drain reports a fault, recording nothing twice", async () => {

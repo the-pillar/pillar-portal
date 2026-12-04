@@ -52,3 +52,6 @@ export const reportWindowSchema = z
   })
 
 export type ReportWindowInput = z.infer<typeof reportWindowSchema>
+
+/** The id a report upload's finalize takes. */
+export const reportUploadIdSchema = z.uuid()

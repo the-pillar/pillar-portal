@@ -35,3 +35,47 @@ export async function getCurrentTerm(): Promise<CurrentTerm | null> {
     closesAt: data.closes_at,
   }
 }
+
+export type MyReport = {
+  id: string
+  fileName: string
+  status: "submitted" | "accepted" | "needs_revision"
+  submittedAt: string
+}
+
+/**
+ * The member's own report for a term, or null before they submit one. RLS
+ * lets admins read every report, so the member id is part of the query. A
+ * failed read throws.
+ */
+export async function getMyReport(
+  termId: string,
+  memberId: string
+): Promise<MyReport | null> {
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from("accomplishment_reports")
+    .select("id, file_name, status, submitted_at")
+    .eq("term_id", termId)
+    .eq("member_id", memberId)
+    .maybeSingle()
+  if (error) throw new Error(`getMyReport: ${error.message}`, { cause: error })
+  if (!data) return null
+  return {
+    id: data.id,
+    fileName: data.file_name,
+    status: data.status,
+    submittedAt: data.submitted_at,
+  }
+}
+
+/** Whether the database offers the uploader to this member right now
+ *  (`can_create_report`): an open window and no report this term. */
+export async function canCreateReport(): Promise<boolean> {
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc("can_create_report")
+  if (error) {
+    throw new Error(`canCreateReport: ${error.message}`, { cause: error })
+  }
+  return data === true
+}
