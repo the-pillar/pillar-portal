@@ -1,23 +1,45 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-const { after, createClient, recordErrorEvent, revalidatePath, rpc } =
-  vi.hoisted(() => {
-    const rpc = vi.fn()
-    return {
-      after: vi.fn<(task: () => unknown) => void>(),
-      createClient: vi.fn(async () => ({ rpc })),
-      recordErrorEvent: vi.fn(async () => {}),
-      revalidatePath: vi.fn(),
+const {
+  after,
+  createClient,
+  discardUpload,
+  promoteUpload,
+  recordErrorEvent,
+  revalidatePath,
+  rereadReport,
+  rpc,
+} = vi.hoisted(() => {
+  const rpc = vi.fn()
+  const rereadReport = vi.fn()
+  return {
+    rereadReport,
+    after: vi.fn<(task: () => unknown) => void>(),
+    createClient: vi.fn(async () => ({
       rpc,
-    }
-  })
+      from: () => ({
+        select: () => ({ eq: () => ({ maybeSingle: rereadReport }) }),
+      }),
+    })),
+    discardUpload: vi.fn(async () => {}),
+    promoteUpload: vi.fn(),
+    recordErrorEvent: vi.fn(async () => {}),
+    revalidatePath: vi.fn(),
+    rpc,
+  }
+})
 
 vi.mock("@/lib/supabase/server", () => ({ createClient }))
 vi.mock("next/cache", () => ({ revalidatePath }))
 vi.mock("next/server", () => ({ after }))
 vi.mock("@/lib/record-error-event", () => ({ recordErrorEvent }))
+vi.mock("@/features/files", () => ({ discardUpload, promoteUpload }))
 
-import { createTermAction, setReportWindowAction } from "./actions"
+import {
+  createTermAction,
+  finalizeReportUploadAction,
+  setReportWindowAction,
+} from "./actions"
 
 afterEach(() => {
   vi.clearAllMocks()
@@ -118,5 +140,91 @@ describe("setReportWindowAction", () => {
         closesAt: "2026-12-15T17:00",
       })
     ).toEqual({ ok: false, code: "reports.no_current_term" })
+  })
+})
+
+describe("finalizeReportUploadAction", () => {
+  const ID = "11111111-1111-4111-8111-111111111111"
+  const PATH = `term/owner/${ID}.pdf`
+
+  it("promotes, records, deletes staging and revalidates the member area", async () => {
+    promoteUpload.mockResolvedValue({ ok: true, path: PATH })
+    rpc.mockResolvedValue({ data: "report-id", error: null })
+
+    expect(await finalizeReportUploadAction(ID)).toEqual({ ok: true })
+    expect(promoteUpload).toHaveBeenCalledWith(ID)
+    expect(rpc).toHaveBeenCalledWith("record_report_file", { upload_id: ID })
+    expect(discardUpload).toHaveBeenCalledWith(ID)
+    expect(revalidatePath).toHaveBeenCalledWith("/(member)/dashboard", "layout")
+  })
+
+  it("answers a malformed id without promoting", async () => {
+    expect(await finalizeReportUploadAction("nope")).toEqual({
+      ok: false,
+      code: "files.not_found",
+    })
+    expect(promoteUpload).not.toHaveBeenCalled()
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it("returns a failed promotion's code and records nothing", async () => {
+    promoteUpload.mockResolvedValue({ ok: false, code: "files.not_document" })
+
+    expect(await finalizeReportUploadAction(ID)).toEqual({
+      ok: false,
+      code: "files.not_document",
+    })
+    expect(rpc).not.toHaveBeenCalled()
+    expect(revalidatePath).not.toHaveBeenCalled()
+  })
+
+  it.each(["reports.window_closed", "reports.exists", "files.not_found"])(
+    "deletes both objects when record_report_file raises %s and no report holds the file",
+    async (code) => {
+      promoteUpload.mockResolvedValue({ ok: true, path: PATH })
+      rpc.mockResolvedValue({ data: null, error: { message: code } })
+      rereadReport.mockResolvedValue({ data: null, error: null })
+
+      expect(await finalizeReportUploadAction(ID)).toEqual({ ok: false, code })
+      expect(discardUpload).toHaveBeenCalledWith(ID, PATH)
+      expect(after).not.toHaveBeenCalled()
+      expect(revalidatePath).not.toHaveBeenCalled()
+    }
+  )
+
+  it("deletes both objects and records an unexpected fault", async () => {
+    promoteUpload.mockResolvedValue({ ok: true, path: PATH })
+    rpc.mockResolvedValue({ data: null, error: { message: "boom" } })
+    rereadReport.mockResolvedValue({ data: null, error: null })
+
+    expect(await finalizeReportUploadAction(ID)).toEqual({
+      ok: false,
+      code: "files.upload_failed",
+    })
+    expect(discardUpload).toHaveBeenCalledWith(ID, PATH)
+    expect(after).toHaveBeenCalledOnce()
+  })
+
+  it("treats a lost response as success when a report holds the file", async () => {
+    promoteUpload.mockResolvedValue({ ok: true, path: PATH })
+    rpc.mockResolvedValue({ data: null, error: { message: "fetch failed" } })
+    rereadReport.mockResolvedValue({ data: { id: "r" }, error: null })
+
+    expect(await finalizeReportUploadAction(ID)).toEqual({ ok: true })
+    expect(discardUpload).toHaveBeenCalledOnce()
+    expect(discardUpload).toHaveBeenCalledWith(ID)
+    expect(revalidatePath).toHaveBeenCalledWith("/(member)/dashboard", "layout")
+  })
+
+  it("keeps the promoted object when the re-read fails", async () => {
+    promoteUpload.mockResolvedValue({ ok: true, path: PATH })
+    rpc.mockResolvedValue({ data: null, error: { message: "fetch failed" } })
+    rereadReport.mockResolvedValue({ data: null, error: { message: "down" } })
+
+    expect(await finalizeReportUploadAction(ID)).toEqual({
+      ok: false,
+      code: "files.upload_failed",
+    })
+    expect(discardUpload).not.toHaveBeenCalled()
   })
 })

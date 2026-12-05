@@ -161,7 +161,9 @@ with t as (
         or (v.entity_type = 'task_assignment' and exists (
               select 1 from public.task_assignments a
               join public.tasks k on k.id = a.task_id
-              where a.id = v.entity_id and k.deleted_at is null)))::int
+              where a.id = v.entity_id and k.deleted_at is null))
+        -- Term activity is readable by active members (Story 6.1).
+        or v.entity_type = 'term')::int
       as activity,
     (select count(*) from public.members m
      where m.role <> 'pending'

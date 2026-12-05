@@ -3,6 +3,7 @@ import "server-only"
 import type { SupabaseClient } from "@supabase/supabase-js"
 
 import { drainOutbox } from "@/features/email"
+import { sweepStaging } from "@/features/files"
 import { DAILY_JOB, DAILY_STEP_LABELS } from "@/lib/daily-job"
 import { errorCodeOf } from "@/lib/record-error-event"
 import type { Database } from "@/lib/supabase/database.types"
@@ -69,9 +70,15 @@ export const DAILY_STEPS: DailyStep[] = [
     position: 5,
     name: "sweep",
     label: DAILY_STEP_LABELS.sweep,
-    run: async (admin) => ({
-      sessions_deleted: await numberOf(admin.rpc("sweep_shared_sessions")),
-    }),
+    run: async (admin) => {
+      const sessions = await numberOf(admin.rpc("sweep_shared_sessions"))
+      const files = await sweepStaging(admin)
+      return {
+        sessions_deleted: sessions,
+        staging_deleted: files.stagingDeleted,
+        intents_deleted: files.intentsDeleted,
+      }
+    },
   },
   {
     position: 6,

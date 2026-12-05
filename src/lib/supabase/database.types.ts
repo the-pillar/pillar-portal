@@ -9,6 +9,123 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      accomplishment_reports: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          desk_id: string | null
+          file_mime: string
+          file_name: string
+          file_path: string
+          file_size: number
+          file_uploaded_at: string
+          file_version: number
+          id: string
+          member_id: string
+          position_ids: string[]
+          status: Database["public"]["Enums"]["report_status"]
+          submitted_at: string
+          term_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          desk_id?: string | null
+          file_mime: string
+          file_name: string
+          file_path: string
+          file_size: number
+          file_uploaded_at?: string
+          file_version?: number
+          id?: string
+          member_id: string
+          position_ids?: string[]
+          status?: Database["public"]["Enums"]["report_status"]
+          submitted_at?: string
+          term_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          desk_id?: string | null
+          file_mime?: string
+          file_name?: string
+          file_path?: string
+          file_size?: number
+          file_uploaded_at?: string
+          file_version?: number
+          id?: string
+          member_id?: string
+          position_ids?: string[]
+          status?: Database["public"]["Enums"]["report_status"]
+          submitted_at?: string
+          term_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "accomplishment_reports_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "member_directory"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accomplishment_reports_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accomplishment_reports_desk_id_fkey"
+            columns: ["desk_id"]
+            isOneToOne: false
+            referencedRelation: "desks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accomplishment_reports_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "member_directory"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accomplishment_reports_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accomplishment_reports_term_id_fkey"
+            columns: ["term_id"]
+            isOneToOne: false
+            referencedRelation: "terms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accomplishment_reports_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "member_directory"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accomplishment_reports_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       activity: {
         Row: {
           action: string
@@ -830,6 +947,76 @@ export type Database = {
           },
         ]
       }
+      upload_intents: {
+        Row: {
+          created_at: string
+          declared_size: number
+          declared_type: string
+          expires_at: string
+          file_mime: string | null
+          file_name: string
+          file_path: string | null
+          file_size: number | null
+          id: string
+          owner_id: string
+          purpose: Database["public"]["Enums"]["upload_purpose"]
+          status: Database["public"]["Enums"]["upload_status"]
+          term_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          declared_size: number
+          declared_type: string
+          expires_at?: string
+          file_mime?: string | null
+          file_name: string
+          file_path?: string | null
+          file_size?: number | null
+          id?: string
+          owner_id: string
+          purpose: Database["public"]["Enums"]["upload_purpose"]
+          status?: Database["public"]["Enums"]["upload_status"]
+          term_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          declared_size?: number
+          declared_type?: string
+          expires_at?: string
+          file_mime?: string | null
+          file_name?: string
+          file_path?: string | null
+          file_size?: number | null
+          id?: string
+          owner_id?: string
+          purpose?: Database["public"]["Enums"]["upload_purpose"]
+          status?: Database["public"]["Enums"]["upload_status"]
+          term_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "upload_intents_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "member_directory"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "upload_intents_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "upload_intents_term_id_fkey"
+            columns: ["term_id"]
+            isOneToOne: false
+            referencedRelation: "terms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       member_directory: {
@@ -855,7 +1042,17 @@ export type Database = {
         }
         Returns: undefined
       }
+      authorize_upload: {
+        Args: {
+          declared_size: number
+          declared_type: string
+          file_name: string
+          purpose: Database["public"]["Enums"]["upload_purpose"]
+        }
+        Returns: string
+      }
       begin_job_run: { Args: { job: string }; Returns: number }
+      can_create_report: { Args: never; Returns: boolean }
       can_create_task: { Args: never; Returns: boolean }
       check_session_idle: {
         Args: never
@@ -948,6 +1145,10 @@ export type Database = {
         Returns: boolean
       }
       mark_shared_session: { Args: never; Returns: string }
+      mark_upload_validated: {
+        Args: { file_mime: string; file_size: number; upload_id: string }
+        Returns: string
+      }
       member_capabilities: {
         Args: { ids: string[] }
         Returns: {
@@ -1055,6 +1256,7 @@ export type Database = {
         Args: { step: Database["public"]["Enums"]["onboarding_step"] }
         Returns: undefined
       }
+      record_report_file: { Args: { upload_id: string }; Returns: string }
       remove_deliverable_link: { Args: { link_id: string }; Returns: boolean }
       renew_shared_session: { Args: never; Returns: string }
       reopen_task: { Args: { task_id: string }; Returns: undefined }
@@ -1082,6 +1284,7 @@ export type Database = {
         Returns: undefined
       }
       sweep_shared_sessions: { Args: never; Returns: number }
+      sweep_upload_intents: { Args: never; Returns: number }
       task_capabilities: {
         Args: { ids: string[] }
         Returns: {
@@ -1149,9 +1352,12 @@ export type Database = {
         | "photojournalist"
         | "broadcast_journalist"
         | "videojournalist"
+      report_status: "submitted" | "accepted" | "needs_revision"
       semester: "1st_sem" | "2nd_sem"
       slot_state: "awaiting_response" | "on_it" | "needs_reassignment"
       task_column: "to_do" | "doing" | "for_review" | "done"
+      upload_purpose: "report"
+      upload_status: "authorized" | "validated" | "recorded"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1313,9 +1519,12 @@ export const Constants = {
         "broadcast_journalist",
         "videojournalist",
       ],
+      report_status: ["submitted", "accepted", "needs_revision"],
       semester: ["1st_sem", "2nd_sem"],
       slot_state: ["awaiting_response", "on_it", "needs_reassignment"],
       task_column: ["to_do", "doing", "for_review", "done"],
+      upload_purpose: ["report"],
+      upload_status: ["authorized", "validated", "recorded"],
     },
   },
 } as const

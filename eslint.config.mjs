@@ -69,10 +69,10 @@ const sliceZones = [
 ]
 
 // AD-6: the secret-key client acts as service_role, so only the importers
-// the spine names may use it. Today: the server error recorder, /api/health
-// and the `email` sender. Still to come, each added here by its own story:
-// public intake actions, the `files` slice (staging reads and deletes, and
-// the promotion write), /api/cron/daily and the Resend webhook.
+// the spine names may use it. Today: the server error recorder, /api/health,
+// the daily cron, the `email` sender and webhook, and the `files` slice's
+// storage module. Still to come, each added here by its own story: public
+// intake actions.
 const ADMIN_CLIENT = "./src/lib/supabase/admin.ts"
 const ADMIN_CLIENT_IMPORTERS = [
   "src/lib/record-error-event.ts",
@@ -86,6 +86,10 @@ const ADMIN_CLIENT_IMPORTERS = [
   // The Resend webhook: records a bounce through a service_role command
   // (AD-6, Story 4.2).
   "src/features/email/webhook.ts",
+  // The files slice's one Storage module: signs upload URLs, reads and
+  // deletes staging objects, writes validated bytes and marks an intent
+  // validated (AD-6, AD-10, Story 6.2).
+  "src/features/files/storage.ts",
   // The client's own test, which checks the key and options it is built
   // with.
   "src/lib/supabase/admin.test.ts",

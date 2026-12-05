@@ -183,3 +183,17 @@ service_role public.enqueue_due_reminders()
 # collection window (Story 6.1; private.is_report_window_open has no grant)
 authenticated public.create_term(text, semester)
 authenticated public.set_report_window(timestamp with time zone, timestamp with time zone)
+
+# files_uploads: a member starts an upload; the server's secret-key client
+# marks it validated and the daily job sweeps old intents (Story 6.2;
+# private.files_bytes_used and private.consume_upload have no grant)
+authenticated public.authorize_upload(upload_purpose, bigint, text, text)
+service_role public.mark_upload_validated(uuid, text, bigint)
+service_role public.sweep_upload_intents()
+
+# reports_accomplishment_reports: the capability, the storage read helper and
+# the record command (Story 6.2)
+authenticated private.reports_can_upload()
+authenticated public.can_create_report()
+authenticated private.can_read_report_file(text)
+authenticated public.record_report_file(uuid)

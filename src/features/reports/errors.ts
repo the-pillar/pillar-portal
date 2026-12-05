@@ -10,6 +10,8 @@ export const REPORT_ERROR_COPY = {
   "reports.window_order": "The window has to close after it opens.",
   "reports.no_current_term": "Start a semester first.",
   "reports.not_admin": "Only the Editorial Board can do that.",
+  "reports.exists": "You've already submitted a report for this semester.",
+  "reports.window_closed": "Report uploads just closed for this semester.",
   "reports.save_failed": "Couldn't save — try again.",
 } as const
 
