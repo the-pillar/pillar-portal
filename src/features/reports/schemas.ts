@@ -55,3 +55,11 @@ export type ReportWindowInput = z.infer<typeof reportWindowSchema>
 
 /** The id a report upload's finalize takes. */
 export const reportUploadIdSchema = z.uuid()
+
+/** The report a replace is for and the file version the member saw. */
+export const replaceTargetSchema = z.object({
+  reportId: z.uuid(),
+  fileVersion: z.number().int().min(1),
+})
+
+export const reportIdSchema = z.uuid()

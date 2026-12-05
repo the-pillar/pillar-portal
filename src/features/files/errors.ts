@@ -1,11 +1,13 @@
 // Error codes the files slice's actions return, and the copy each shows
 // (EXPERIENCE.md › Upload rejected, Uploads paused). Raw storage or database
 // errors never reach the UI; any other code is `files.upload_failed`. The
-// last four lines are first-draft, EXPERIENCE.md has no copy for them yet.
+// first-draft lines, which EXPERIENCE.md has no copy for yet, are
+// `reports.exists`, `reports.stale`, `files.not_found`, `auth.not_active` and
+// `files.upload_failed`.
 //
-// `reports.window_closed` and `reports.exists` are the purpose's own refusals,
-// which `authorize_upload` and `record_report_file` raise and the uploader
-// relays. No imports: client-safe.
+// `reports.window_closed`, `reports.exists` and `reports.stale` are the
+// purpose's own refusals, which `authorize_upload` and `record_report_file`
+// raise and the uploader relays. No imports: client-safe.
 export const FILE_ERROR_COPY = {
   "files.wrong_type": "Please upload a .pdf or .docx.",
   "files.too_big":
@@ -18,6 +20,8 @@ export const FILE_ERROR_COPY = {
     "Uploads are paused — storage is full. Tell the Editorial Board.",
   "reports.window_closed": "Report uploads just closed for this semester.",
   "reports.exists": "You've already submitted a report for this semester.",
+  "reports.stale":
+    "Your report changed since this page loaded — reload and try again.",
   "files.not_found": "That upload expired — choose the file again.",
   "auth.not_active": "Sign in to do that.",
   "files.upload_failed": "Couldn't upload — try again.",

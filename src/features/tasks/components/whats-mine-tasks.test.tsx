@@ -75,6 +75,40 @@ const WHATS_MINE: WhatsMine = {
 }
 
 describe("WhatsMineTasks", () => {
+  it("puts a pinned report after Waiting and before My tasks, else after the tasks", () => {
+    const report = <h2>My report</h2>
+    const order = () =>
+      screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)
+
+    render(
+      <WhatsMineTasks
+        whatsMine={WHATS_MINE}
+        focusTargetId="h1"
+        report={report}
+        reportPinned
+      />
+    )
+    expect(order()).toEqual([
+      "Waiting for you (2)",
+      "My report",
+      "My tasks (1)",
+    ])
+    cleanup()
+
+    render(
+      <WhatsMineTasks
+        whatsMine={WHATS_MINE}
+        focusTargetId="h1"
+        report={report}
+      />
+    )
+    expect(order()).toEqual([
+      "Waiting for you (2)",
+      "My tasks (1)",
+      "My report",
+    ])
+  })
+
   it("shows a Waiting for you section with a count, one item per slot", () => {
     render(<WhatsMineTasks whatsMine={WHATS_MINE} focusTargetId="h1" />)
 

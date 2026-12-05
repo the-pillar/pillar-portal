@@ -1,7 +1,7 @@
 // Error codes the reports slice's actions return, and the copy each shows.
 // Raw database errors never reach the UI; any code not listed is
 // `reports.save_failed`. EXPERIENCE.md has no copy for these yet, so the
-// lines are first-draft.
+// lines are first-draft (the stale and open-failure lines most of all).
 export const REPORT_ERROR_COPY = {
   "auth.not_active": "Sign in to do that.",
   "reports.term_exists": "That semester already exists.",
@@ -12,6 +12,9 @@ export const REPORT_ERROR_COPY = {
   "reports.not_admin": "Only the Editorial Board can do that.",
   "reports.exists": "You've already submitted a report for this semester.",
   "reports.window_closed": "Report uploads just closed for this semester.",
+  "reports.stale":
+    "Your report changed since this page loaded — reload and try again.",
+  "reports.open_failed": "Couldn't open the file — try again.",
   "reports.save_failed": "Couldn't save — try again.",
 } as const
 

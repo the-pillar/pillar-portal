@@ -42,7 +42,7 @@ vi.mock("./storage", () => ({
   storeValidated,
 }))
 
-import { discardUpload, promoteUpload } from "./promote"
+import { deleteStoredFile, discardUpload, promoteUpload } from "./promote"
 
 const ID = "11111111-1111-4111-8111-111111111111"
 const PATH = `term/owner/${ID}.pdf`
@@ -241,5 +241,20 @@ describe("discardUpload", () => {
     expect(removeObjects).toHaveBeenLastCalledWith([`staging/${ID}`])
     await discardUpload(ID, PATH)
     expect(removeObjects).toHaveBeenLastCalledWith([`staging/${ID}`, PATH])
+  })
+})
+
+describe("deleteStoredFile", () => {
+  it("removes the one object", async () => {
+    expect(await deleteStoredFile("a/b.pdf")).toBe(true)
+    expect(removeObjects).toHaveBeenCalledWith(["a/b.pdf"])
+    expect(after).not.toHaveBeenCalled()
+  })
+
+  it("records a storage fault after the response when it can't", async () => {
+    removeObjects.mockResolvedValueOnce(false)
+
+    expect(await deleteStoredFile("a/b.pdf")).toBe(false)
+    expect(after).toHaveBeenCalledOnce()
   })
 })

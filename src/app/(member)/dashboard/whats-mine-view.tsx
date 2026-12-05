@@ -5,6 +5,7 @@ import {
   recordOnboardingAction,
 } from "@/features/members"
 import { EmptyState } from "@/components/empty-state"
+import { getReportSlot, ReportSlot } from "@/features/reports"
 import { getWhatsMine, WhatsMineTasks } from "@/features/tasks"
 
 const HEADING_ID = "whats-mine-heading"
@@ -15,13 +16,18 @@ const HEADING_ID = "whats-mine-heading"
 // first-run card (Story 8.9) shows above the lists while `my_onboarding()`
 // says this member gets it (not the tour and checklist) and hasn't closed it;
 // a failed onboarding read shows no card.
-export async function WhatsMineView() {
-  const [whatsMine, onboarding] = await Promise.all([
+export async function WhatsMineView({ viewerId }: { viewerId: string }) {
+  const [whatsMine, onboarding, reportSlot] = await Promise.all([
     getWhatsMine(),
     getMyOnboarding(),
+    getReportSlot(viewerId),
   ])
   const showFirstRun = isFirstRunOpen(onboarding)
   const empty = whatsMine.waiting.length === 0 && whatsMine.tasks.length === 0
+  // A report that needs revision is pinned above My tasks (EXPERIENCE.md ›
+  // Report needs revision); otherwise the section follows the tasks.
+  const pinned = reportSlot.needsRevision
+  const report = <ReportSlot slot={reportSlot} mode="whats-mine" />
 
   return (
     <>
@@ -40,14 +46,23 @@ export async function WhatsMineView() {
         />
       )}
       {empty ? (
-        <EmptyState title="Nothing on your plate right now." className="mt-6">
-          <p className="text-muted-foreground">
-            New assignments will show up here — your editor or head will also
-            message you.
-          </p>
-        </EmptyState>
+        <div className="mt-6 flex flex-col gap-8">
+          {pinned ? report : null}
+          <EmptyState title="Nothing on your plate right now.">
+            <p className="text-muted-foreground">
+              New assignments will show up here — your editor or head will also
+              message you.
+            </p>
+          </EmptyState>
+          {pinned ? null : report}
+        </div>
       ) : (
-        <WhatsMineTasks whatsMine={whatsMine} focusTargetId={HEADING_ID} />
+        <WhatsMineTasks
+          whatsMine={whatsMine}
+          focusTargetId={HEADING_ID}
+          report={report}
+          reportPinned={pinned}
+        />
       )}
     </>
   )

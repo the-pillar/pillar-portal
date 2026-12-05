@@ -23,6 +23,9 @@ export type Database = {
           id: string
           member_id: string
           position_ids: string[]
+          revision_note: string | null
+          revision_note_at: string | null
+          revision_note_by: string | null
           status: Database["public"]["Enums"]["report_status"]
           submitted_at: string
           term_id: string
@@ -42,6 +45,9 @@ export type Database = {
           id?: string
           member_id: string
           position_ids?: string[]
+          revision_note?: string | null
+          revision_note_at?: string | null
+          revision_note_by?: string | null
           status?: Database["public"]["Enums"]["report_status"]
           submitted_at?: string
           term_id: string
@@ -61,6 +67,9 @@ export type Database = {
           id?: string
           member_id?: string
           position_ids?: string[]
+          revision_note?: string | null
+          revision_note_at?: string | null
+          revision_note_by?: string | null
           status?: Database["public"]["Enums"]["report_status"]
           submitted_at?: string
           term_id?: string
@@ -99,6 +108,20 @@ export type Database = {
           {
             foreignKeyName: "accomplishment_reports_member_id_fkey"
             columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accomplishment_reports_revision_note_by_fkey"
+            columns: ["revision_note_by"]
+            isOneToOne: false
+            referencedRelation: "member_directory"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accomplishment_reports_revision_note_by_fkey"
+            columns: ["revision_note_by"]
             isOneToOne: false
             referencedRelation: "members"
             referencedColumns: ["id"]
@@ -1048,6 +1071,7 @@ export type Database = {
           declared_type: string
           file_name: string
           purpose: Database["public"]["Enums"]["upload_purpose"]
+          target_id?: string
         }
         Returns: string
       }
@@ -1256,10 +1280,20 @@ export type Database = {
         Args: { step: Database["public"]["Enums"]["onboarding_step"] }
         Returns: undefined
       }
-      record_report_file: { Args: { upload_id: string }; Returns: string }
+      record_report_file: {
+        Args: { expected_file_version?: number; upload_id: string }
+        Returns: string
+      }
       remove_deliverable_link: { Args: { link_id: string }; Returns: boolean }
       renew_shared_session: { Args: never; Returns: string }
       reopen_task: { Args: { task_id: string }; Returns: undefined }
+      report_capabilities: {
+        Args: { ids: string[] }
+        Returns: {
+          can_replace: boolean
+          report_id: string
+        }[]
+      }
       reset_first_run: { Args: never; Returns: undefined }
       reset_member_mfa: { Args: { member_id: string }; Returns: undefined }
       respond_to_slot: {

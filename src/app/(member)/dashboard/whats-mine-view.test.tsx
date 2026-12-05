@@ -12,7 +12,9 @@ const {
   WhatsMineTasks,
   getMyOnboarding,
   recordOnboardingAction,
+  getReportSlot,
 } = vi.hoisted(() => ({
+  getReportSlot: vi.fn(),
   getWhatsMine: vi.fn(),
   getMyOnboarding: vi.fn(),
   recordOnboardingAction: vi.fn().mockResolvedValue({ ok: true }),
@@ -36,6 +38,11 @@ const {
 }))
 
 vi.mock("@/features/tasks", () => ({ getWhatsMine, WhatsMineTasks }))
+// report-slot.test.tsx covers the slot; here it only has to be placed.
+vi.mock("@/features/reports", () => ({
+  getReportSlot,
+  ReportSlot: () => <h2>My report</h2>,
+}))
 // first-run-card.test.tsx covers the card; here it only has to be rendered
 // with the page's props.
 vi.mock("@/features/members", () => ({
@@ -60,6 +67,7 @@ import { WhatsMineView } from "./whats-mine-view"
 
 beforeEach(() => {
   getMyOnboarding.mockResolvedValue(null)
+  getReportSlot.mockResolvedValue({ needsRevision: false })
 })
 
 afterEach(() => {
@@ -76,7 +84,7 @@ async function axeViolations(node: Element) {
 }
 
 async function renderPage() {
-  return render(await WhatsMineView())
+  return render(await WhatsMineView({ viewerId: "m" }))
 }
 
 describe("WhatsMineView", () => {
@@ -112,10 +120,12 @@ describe("WhatsMineView", () => {
     getWhatsMine.mockResolvedValue(whatsMine)
     await renderPage()
 
-    expect(WhatsMineTasks.mock.calls[0][0]).toEqual({
+    expect(WhatsMineTasks.mock.calls[0][0]).toMatchObject({
       whatsMine,
       focusTargetId: "whats-mine-heading",
+      reportPinned: false,
     })
+    expect(getReportSlot).toHaveBeenCalledWith("m")
     expect(
       screen.getByRole("heading", { level: 2, name: "Waiting for you (2)" })
     ).toBeInTheDocument()
@@ -125,10 +135,38 @@ describe("WhatsMineView", () => {
     expect(screen.queryByText("Nothing on your plate right now.")).toBeNull()
   })
 
+  it("shows the report section with the empty state, after it", async () => {
+    getWhatsMine.mockResolvedValue({ waiting: [], tasks: [] })
+    await renderPage()
+
+    const headings = screen
+      .getAllByRole("heading", { level: 2 })
+      .map((h) => h.textContent)
+    expect(headings).toEqual(["Nothing on your plate right now.", "My report"])
+  })
+
+  it("pins a report that needs revision above the empty state, and passes it to the lists", async () => {
+    getReportSlot.mockResolvedValue({ needsRevision: true })
+    getWhatsMine.mockResolvedValue({ waiting: [], tasks: [] })
+    await renderPage()
+
+    const headings = screen
+      .getAllByRole("heading", { level: 2 })
+      .map((h) => h.textContent)
+    expect(headings).toEqual(["My report", "Nothing on your plate right now."])
+    cleanup()
+
+    getWhatsMine.mockResolvedValue({ waiting: [{}], tasks: [{}] })
+    await renderPage()
+    expect(WhatsMineTasks.mock.calls.at(-1)?.[0]).toMatchObject({
+      reportPinned: true,
+    })
+  })
+
   it("lets a query failure throw", async () => {
     getWhatsMine.mockRejectedValue(new Error("boom"))
 
-    await expect(WhatsMineView()).rejects.toThrow("boom")
+    await expect(WhatsMineView({ viewerId: "m" })).rejects.toThrow("boom")
   })
 
   it("has no axe violations, empty or listed", async () => {

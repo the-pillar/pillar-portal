@@ -114,3 +114,21 @@ export async function promoteUpload(uploadId: string): Promise<PromoteResult> {
   }
   return { ok: true, path: marked.path }
 }
+
+/**
+ * Deletes one promoted object, after the record that replaced it committed
+ * (AD-10). Best effort: a failure is recorded as `files.storage_failed` and
+ * leaves an orphan, never a broken report. Returns whether it was deleted.
+ */
+export async function deleteStoredFile(path: string): Promise<boolean> {
+  const removed = await removeObjects([path])
+  if (!removed) {
+    after(() =>
+      recordErrorEvent(
+        { code: "files.storage_failed" },
+        { route: "deleteStoredFile", entityType: "upload" }
+      )
+    )
+  }
+  return removed
+}

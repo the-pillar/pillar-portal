@@ -17,9 +17,16 @@ const WHATS_MINE_HREF = "/dashboard"
 export function WhatsMineTasks({
   whatsMine,
   focusTargetId,
+  report,
+  reportPinned = false,
 }: {
   whatsMine: WhatsMine
   focusTargetId: string
+  /** The member's report section, composed by the page. It sits after
+   *  Waiting and before My tasks when `reportPinned` (a report needs
+   *  revision), else after the tasks. */
+  report?: React.ReactNode
+  reportPinned?: boolean
 }) {
   const { waiting, tasks } = whatsMine
 
@@ -56,6 +63,8 @@ export function WhatsMineTasks({
         </section>
       )}
 
+      {reportPinned ? report : null}
+
       {tasks.length > 0 && (
         <section aria-labelledby="my-tasks-heading">
           <h2
@@ -73,6 +82,8 @@ export function WhatsMineTasks({
           </ul>
         </section>
       )}
+
+      {reportPinned ? null : report}
     </div>
   )
 }
