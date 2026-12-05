@@ -41,6 +41,8 @@ export function wrongTypeMessage(extension: string): string {
 }
 
 export function tooBigMessage(bytes: number): string {
-  const mb = Math.ceil(bytes / (1024 * 1024))
+  // Rounded up to one decimal, so a file just over the limit never reads as
+  // "10 MB" (10.04 MB → 10.1 MB; 14 MB stays 14 MB).
+  const mb = (Math.ceil((bytes / (1024 * 1024)) * 10) / 10).toString()
   return `That file is ${mb} MB — the limit is 10 MB. Download it as a PDF, or shrink its pictures.`
 }

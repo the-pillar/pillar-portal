@@ -79,6 +79,38 @@ describe("FileUploader", () => {
     expect(startUploadAction).not.toHaveBeenCalled()
   })
 
+  it("rounds a size just over the limit up to one decimal", () => {
+    setup()
+    pick(file("big.pdf", Math.round(10.04 * 1024 * 1024), PDF_TYPE))
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "That file is 10.1 MB — the limit is 10 MB."
+    )
+  })
+
+  it("clears the input after a refusal, so the same file can be picked again", () => {
+    setup()
+    // jsdom always reads a file input's value as "", so watch the writes.
+    const input = document.querySelector("input[type=file]") as HTMLInputElement
+    const native = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value"
+    )!
+    const writes: string[] = []
+    Object.defineProperty(input, "value", {
+      configurable: true,
+      get: () => native.get!.call(input),
+      set: (value: string) => {
+        writes.push(value)
+        native.set!.call(input, value)
+      },
+    })
+
+    pick(file("photo.jpg", 1000, "image/jpeg"))
+
+    expect(writes).toContain("")
+  })
+
   it("uploads, shows progress, finalizes and refreshes", async () => {
     const finalize = setup()
     startUploadAction.mockResolvedValue({

@@ -119,6 +119,9 @@ export function FileUploader({
 
   function pick(files: FileList | null) {
     const file = files?.[0]
+    // Clear the input now, so picking the same file again after a refusal
+    // fires another change.
+    if (input.current) input.current.value = ""
     if (file && !busy) void upload(file)
   }
 
