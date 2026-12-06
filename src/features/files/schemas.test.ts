@@ -21,6 +21,16 @@ describe("uploadStartSchema", () => {
     ).toBe(true)
   })
 
+  it("takes an optional uuid target, and refuses anything else", () => {
+    const id = "11111111-1111-4111-8111-111111111111"
+    expect(uploadStartSchema.safeParse({ ...GOOD, targetId: id }).success).toBe(
+      true
+    )
+    expect(
+      uploadStartSchema.safeParse({ ...GOOD, targetId: "x" }).success
+    ).toBe(false)
+  })
+
   it("refuses an unknown purpose, type, empty or oversize file and a bad name", () => {
     for (const bad of [
       { ...GOOD, purpose: "photo" },

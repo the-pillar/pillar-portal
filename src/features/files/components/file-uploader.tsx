@@ -1,8 +1,18 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { type ReactNode, useId, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
@@ -39,11 +49,30 @@ function sizeLabel(bytes: number): string {
 export function FileUploader({
   purpose,
   finalize,
+  targetId,
+  label = "Choose file",
+  variant = "dropzone",
+  confirm,
+  beside,
 }: {
   purpose: "report"
   finalize: (uploadId: string) => Promise<UploadResult>
+  /** The report a replace is for; absent for a first upload. */
+  targetId?: string
+  /** The picker button's name. */
+  label?: string
+  /** `dropzone` is the full uploader; `button` is the button, its progress
+   *  and its errors only (a replace). */
+  variant?: "dropzone" | "button"
+  /** Asks first: the dialog's words and the action's name. Cancel does
+   *  nothing; the action opens the picker. */
+  confirm?: { title: string; body: string; action: string }
+  /** Shown on the button's row, before the hints (`button` variant only). */
+  beside?: ReactNode
 }) {
   const router = useRouter()
+  const inputId = useId()
+  const [confirming, setConfirming] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const [phase, setPhase] = useState<Phase>({ kind: "idle" })
   const [picked, setPicked] = useState<{ name: string; size: number } | null>(
@@ -81,6 +110,7 @@ export function FileUploader({
         fileName: file.name,
         size: file.size,
         type,
+        ...(targetId ? { targetId } : {}),
       })
       if (!started.ok) {
         setError(fileErrorMessage(started.code))
@@ -125,55 +155,36 @@ export function FileUploader({
     if (file && !busy) void upload(file)
   }
 
-  return (
-    <div
-      className={cn(
-        "flex flex-col gap-3 md:items-center md:rounded-lg md:border-2 md:border-dashed md:border-border md:p-8",
-        dragging && "md:border-navy md:bg-muted"
-      )}
-      onDragOver={(event) => {
-        event.preventDefault()
-        setDragging(true)
-      }}
-      onDragLeave={() => setDragging(false)}
-      onDrop={(event) => {
-        event.preventDefault()
-        setDragging(false)
-        pick(event.dataTransfer.files)
+  const button = (
+    <Button
+      type="button"
+      className={cn("min-h-11", variant === "dropzone" && "w-full md:w-auto")}
+      aria-disabled={busy || undefined}
+      onClick={() => {
+        if (busy) return
+        if (confirm) setConfirming(true)
+        else input.current?.click()
       }}
     >
-      <p className="hidden text-base md:block">Drop your file here, or</p>
-      <input
-        ref={input}
-        id={`${purpose}-file`}
-        type="file"
-        className="sr-only"
-        accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-        onChange={(event) => pick(event.target.files)}
-        tabIndex={-1}
-        aria-hidden="true"
-      />
-      <Button
-        type="button"
-        className="min-h-11 w-full md:w-auto"
-        aria-disabled={busy || undefined}
-        onClick={() => {
-          if (!busy) input.current?.click()
-        }}
-      >
-        Choose file
-      </Button>
-      <p className="text-sm text-muted-foreground">PDF or Word · up to 10 MB</p>
-      <p className="text-sm text-muted-foreground md:hidden">
-        Saved in Google Drive? Tap Choose file → Browse → Drive.
-      </p>
+      {label}
+    </Button>
+  )
 
-      {picked ? (
-        <p className="text-sm font-semibold break-all">
-          {picked.name} · {sizeLabel(picked.size)}
-        </p>
-      ) : null}
+  const hiddenInput = (
+    <input
+      ref={input}
+      id={inputId}
+      type="file"
+      className="sr-only"
+      accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+      onChange={(event) => pick(event.target.files)}
+      tabIndex={-1}
+      aria-hidden="true"
+    />
+  )
 
+  const progress = (
+    <>
       {phase.kind === "uploading" ? (
         <div className="w-full max-w-md">
           <div
@@ -203,6 +214,83 @@ export function FileUploader({
           {error}
         </p>
       ) : null}
+    </>
+  )
+
+  const dialog = confirm ? (
+    <AlertDialog open={confirming} onOpenChange={setConfirming}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{confirm.title}</AlertDialogTitle>
+          <AlertDialogDescription>{confirm.body}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction onClick={() => input.current?.click()}>
+            {confirm.action}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  ) : null
+
+  if (variant === "button") {
+    return (
+      <div className="flex flex-col items-start gap-2">
+        {hiddenInput}
+        <div className="flex flex-wrap items-start gap-3">
+          {button}
+          {beside}
+        </div>
+        <p className="text-sm text-muted-foreground">
+          PDF or Word · up to 10 MB
+        </p>
+        <p className="text-sm text-muted-foreground md:hidden">
+          Saved in Google Drive? Tap {label} → Browse → Drive.
+        </p>
+        {picked && busy ? (
+          <p className="text-sm font-semibold break-all">
+            {picked.name} · {sizeLabel(picked.size)}
+          </p>
+        ) : null}
+        {progress}
+        {dialog}
+      </div>
+    )
+  }
+
+  return (
+    <div
+      className={cn(
+        "flex flex-col gap-3 md:items-center md:rounded-lg md:border-2 md:border-dashed md:border-border md:p-8",
+        dragging && "md:border-navy md:bg-muted"
+      )}
+      onDragOver={(event) => {
+        event.preventDefault()
+        setDragging(true)
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={(event) => {
+        event.preventDefault()
+        setDragging(false)
+        pick(event.dataTransfer.files)
+      }}
+    >
+      <p className="hidden text-base md:block">Drop your file here, or</p>
+      {hiddenInput}
+      {button}
+      <p className="text-sm text-muted-foreground">PDF or Word · up to 10 MB</p>
+      <p className="text-sm text-muted-foreground md:hidden">
+        Saved in Google Drive? Tap {label} → Browse → Drive.
+      </p>
+
+      {picked ? (
+        <p className="text-sm font-semibold break-all">
+          {picked.name} · {sizeLabel(picked.size)}
+        </p>
+      ) : null}
+      {progress}
+      {dialog}
     </div>
   )
 }

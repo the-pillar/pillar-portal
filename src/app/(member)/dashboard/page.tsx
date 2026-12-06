@@ -49,7 +49,7 @@ export default async function DashboardPage({
     case "whats-mine":
       return (
         <Suspense key="whats-mine" fallback={<WhatsMineSkeleton />}>
-          <WhatsMineView />
+          <WhatsMineView viewerId={member.id} />
         </Suspense>
       )
   }

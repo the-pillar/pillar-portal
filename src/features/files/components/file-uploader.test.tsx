@@ -229,3 +229,86 @@ describe("FileUploader", () => {
     )
   })
 })
+
+describe("FileUploader as a replace button", () => {
+  function replaceButton(
+    props: Partial<React.ComponentProps<typeof FileUploader>> = {}
+  ) {
+    const finalize = vi.fn().mockResolvedValue({ ok: true })
+    render(
+      <FileUploader
+        purpose="report"
+        finalize={finalize}
+        targetId="22222222-2222-4222-8222-222222222222"
+        label="Replace file"
+        variant="button"
+        {...props}
+      />
+    )
+    const input = document.querySelector("input[type=file]") as HTMLInputElement
+    const click = vi.spyOn(input, "click")
+    return { finalize, click }
+  }
+
+  it("is a labelled button with the limits and Drive hint but no dropzone, that opens the picker", async () => {
+    const { click } = replaceButton()
+
+    expect(screen.getByText("PDF or Word · up to 10 MB")).toBeVisible()
+    expect(
+      screen.getByText(
+        "Saved in Google Drive? Tap Replace file → Browse → Drive."
+      )
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Drop your file here/)).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Replace file" }))
+    expect(click).toHaveBeenCalledOnce()
+  })
+
+  it("starts the upload for its target report", async () => {
+    replaceButton()
+    startUploadAction.mockResolvedValue({
+      ok: false,
+      code: "reports.stale",
+    })
+
+    pick(file("new.pdf", 1000, PDF_TYPE))
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Your report changed since this page loaded — reload and try again."
+    )
+    expect(startUploadAction).toHaveBeenCalledWith({
+      purpose: "report",
+      fileName: "new.pdf",
+      size: 1000,
+      type: PDF_TYPE,
+      targetId: "22222222-2222-4222-8222-222222222222",
+    })
+  })
+
+  it("asks first when it has a confirmation: Cancel does nothing, Replace file opens the picker", async () => {
+    const { click } = replaceButton({
+      confirm: {
+        title: "Replace your accepted report?",
+        body: "It goes back to waiting for review.",
+        action: "Replace file",
+      },
+    })
+
+    fireEvent.click(screen.getByRole("button", { name: "Replace file" }))
+    expect(click).not.toHaveBeenCalled()
+    const dialog = await screen.findByRole("alertdialog")
+    expect(dialog).toHaveTextContent("Replace your accepted report?")
+    expect(dialog).toHaveTextContent("It goes back to waiting for review.")
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
+    expect(click).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole("button", { name: "Replace file" }))
+    const buttons = await screen.findAllByRole("button", {
+      name: "Replace file",
+    })
+    fireEvent.click(buttons[buttons.length - 1])
+    expect(click).toHaveBeenCalledOnce()
+  })
+})

@@ -55,6 +55,7 @@ export async function startUploadAction(
     declared_size: parsed.data.size,
     declared_type: parsed.data.type,
     file_name: parsed.data.fileName,
+    target_id: parsed.data.targetId,
   })
   if (error) {
     return {

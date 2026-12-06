@@ -1,19 +1,26 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { after } from "next/server"
 
 import {
+  createSignedReadUrl,
+  deleteStoredFile,
   discardUpload,
+  DOCX_TYPE,
   type FileErrorCode,
   promoteUpload,
 } from "@/features/files"
 import { mapCommandError } from "@/lib/map-command-error"
+import { recordErrorEvent } from "@/lib/record-error-event"
 import { ADMIN_AREA, MEMBER_AREA } from "@/lib/revalidate-paths"
 import { createClient } from "@/lib/supabase/server"
 import { phtInputToUtc } from "@/lib/time"
 
 import type { ReportErrorCode } from "./errors"
 import {
+  replaceTargetSchema,
+  reportIdSchema,
   reportUploadIdSchema,
   reportWindowSchema,
   termCreateSchema,
@@ -123,6 +130,7 @@ const RECORD_ERROR_CODES: ReadonlySet<FileErrorCode> = new Set([
   "files.not_found",
   "reports.exists",
   "reports.window_closed",
+  "reports.stale",
 ])
 
 export type ReportUploadResult =
@@ -178,4 +186,135 @@ export async function finalizeReportUploadAction(
   await discardUpload(parsed.data)
   revalidatePath(MEMBER_AREA, "layout")
   return { ok: true }
+}
+
+/**
+ * Replaces the caller's report file (AD-10): the same finalize as the first
+ * upload, but `record_report_file` is given the file version the page showed
+ * and swaps the file atomically (stale if it moved). The object the report
+ * held before is deleted only after the record committed, and only if it is
+ * still the version the member replaced; on any failure the prior file is
+ * untouched and the new objects are deleted. Bound in the page with the
+ * report and version it rendered.
+ */
+export async function replaceReportFileAction(
+  target: unknown,
+  uploadId: unknown
+): Promise<ReportUploadResult> {
+  const parsedTarget = replaceTargetSchema.safeParse(target)
+  const parsedUpload = reportUploadIdSchema.safeParse(uploadId)
+  if (!parsedTarget.success || !parsedUpload.success) {
+    return { ok: false, code: "files.not_found" }
+  }
+  const { reportId, fileVersion } = parsedTarget.data
+
+  const supabase = await createClient()
+  // The path the report holds now, read before anything changes; a failed
+  // read only means the old object is left for later.
+  const { data: before } = await supabase
+    .from("accomplishment_reports")
+    .select("file_path, file_version")
+    .eq("id", reportId)
+    .maybeSingle()
+
+  const promoted = await promoteUpload(parsedUpload.data)
+  if (!promoted.ok) return { ok: false, code: promoted.code }
+
+  const { data: recorded, error } = await supabase.rpc("record_report_file", {
+    upload_id: parsedUpload.data,
+    expected_file_version: fileVersion,
+  })
+  let committedId: string | null = recorded ?? null
+  if (error) {
+    // The response may be lost after the commit: if a report already holds
+    // the promoted path the swap happened. Delete the new objects only when
+    // the re-read shows none does; if the re-read fails, keep them.
+    const { data: row, error: readError } = await supabase
+      .from("accomplishment_reports")
+      .select("id")
+      .eq("file_path", promoted.path)
+      .maybeSingle()
+    if (!row) {
+      if (!readError) await discardUpload(parsedUpload.data, promoted.path)
+      return {
+        ok: false,
+        code: mapCommandError(
+          error,
+          RECORD_ERROR_CODES,
+          "files.upload_failed",
+          {
+            route: "action replaceReportFileAction",
+            entityType: "report",
+            entityId: reportId,
+          }
+        ),
+      }
+    }
+    committedId = row.id
+  }
+
+  await discardUpload(parsedUpload.data)
+  if (
+    before &&
+    before.file_version === fileVersion &&
+    before.file_path !== promoted.path &&
+    committedId === reportId
+  ) {
+    await deleteStoredFile(before.file_path)
+  }
+  revalidatePath(MEMBER_AREA, "layout")
+  return { ok: true }
+}
+
+export type OpenReportFileResult =
+  { ok: true; url: string } | { ok: false; code: ReportErrorCode }
+
+/**
+ * A 60-second signed URL for one click on Open file or Download (AD-10),
+ * minted under the member's own session so the storage policy decides. A DOCX
+ * is an attachment. The URL is returned to that click only: never stored,
+ * logged or emailed.
+ */
+export async function openReportFileAction(
+  reportId: unknown
+): Promise<OpenReportFileResult> {
+  const parsed = reportIdSchema.safeParse(reportId)
+  if (!parsed.success) return { ok: false, code: "reports.open_failed" }
+
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from("accomplishment_reports")
+    .select("file_path, file_name, file_mime")
+    .eq("id", parsed.data)
+    .maybeSingle()
+  if (error) {
+    after(() =>
+      recordErrorEvent(error, {
+        route: "action openReportFileAction",
+        entityType: "report",
+        entityId: parsed.data,
+      })
+    )
+    return { ok: false, code: "reports.open_failed" }
+  }
+  if (!data) return { ok: false, code: "reports.open_failed" }
+
+  const url = await createSignedReadUrl(
+    data.file_path,
+    data.file_mime === DOCX_TYPE ? data.file_name : undefined
+  )
+  if (!url) {
+    after(() =>
+      recordErrorEvent(
+        { code: "files.storage_failed" },
+        {
+          route: "action openReportFileAction",
+          entityType: "report",
+          entityId: parsed.data,
+        }
+      )
+    )
+    return { ok: false, code: "reports.open_failed" }
+  }
+  return { ok: true, url }
 }
