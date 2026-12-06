@@ -1,6 +1,6 @@
 "use client"
 
-import { useId, useRef, useState } from "react"
+import { type ReactNode, useId, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 
 import {
@@ -53,6 +53,7 @@ export function FileUploader({
   label = "Choose file",
   variant = "dropzone",
   confirm,
+  beside,
 }: {
   purpose: "report"
   finalize: (uploadId: string) => Promise<UploadResult>
@@ -66,6 +67,8 @@ export function FileUploader({
   /** Asks first: the dialog's words and the action's name. Cancel does
    *  nothing; the action opens the picker. */
   confirm?: { title: string; body: string; action: string }
+  /** Shown on the button's row, before the hints (`button` variant only). */
+  beside?: ReactNode
 }) {
   const router = useRouter()
   const inputId = useId()
@@ -235,7 +238,10 @@ export function FileUploader({
     return (
       <div className="flex flex-col items-start gap-2">
         {hiddenInput}
-        {button}
+        <div className="flex flex-wrap items-start gap-3">
+          {button}
+          {beside}
+        </div>
         <p className="text-sm text-muted-foreground">
           PDF or Word · up to 10 MB
         </p>

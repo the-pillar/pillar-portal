@@ -43,35 +43,35 @@ export function ReportSlot({
   const open = term ? isWindowOpen(term.opensAt, term.closesAt, now) : false
 
   function actions(item: ReportItem) {
+    const file = (
+      <ReportFileButton
+        reportId={item.id}
+        download={item.fileMime === DOCX_TYPE}
+        fileName={item.fileName}
+      />
+    )
+    if (!item.canReplace) return file
     return (
-      <>
-        {item.canReplace ? (
-          <FileUploader
-            purpose="report"
-            targetId={item.id}
-            label="Replace file"
-            variant="button"
-            finalize={replaceReportFileAction.bind(null, {
-              reportId: item.id,
-              fileVersion: item.fileVersion,
-            })}
-            confirm={
-              item.status === "accepted"
-                ? {
-                    title: "Replace your accepted report?",
-                    body: "It goes back to waiting for review.",
-                    action: "Replace file",
-                  }
-                : undefined
-            }
-          />
-        ) : null}
-        <ReportFileButton
-          reportId={item.id}
-          download={item.fileMime === DOCX_TYPE}
-          fileName={item.fileName}
-        />
-      </>
+      <FileUploader
+        purpose="report"
+        targetId={item.id}
+        label="Replace file"
+        variant="button"
+        beside={file}
+        finalize={replaceReportFileAction.bind(null, {
+          reportId: item.id,
+          fileVersion: item.fileVersion,
+        })}
+        confirm={
+          item.status === "accepted"
+            ? {
+                title: "Replace your accepted report?",
+                body: "It goes back to waiting for review.",
+                action: "Replace file",
+              }
+            : undefined
+        }
+      />
     )
   }
 

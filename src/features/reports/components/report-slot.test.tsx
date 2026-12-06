@@ -9,9 +9,14 @@ const uploader = vi.hoisted(() => vi.fn())
 vi.mock("@/features/files", () => ({
   DOCX_TYPE:
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  FileUploader: (props: { label?: string }) => {
+  FileUploader: (props: { label?: string; beside?: React.ReactNode }) => {
     uploader(props)
-    return <button>{props.label ?? "Choose file"}</button>
+    return (
+      <>
+        <button>{props.label ?? "Choose file"}</button>
+        {props.beside}
+      </>
+    )
   },
 }))
 vi.mock("../actions", () => ({
