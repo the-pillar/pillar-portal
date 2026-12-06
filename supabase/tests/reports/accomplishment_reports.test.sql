@@ -94,6 +94,9 @@ select pg_temp.new_member('00000000-0000-4000-e200-000000000006', 'ar-other@exam
 select pg_temp.new_member('00000000-0000-4000-e200-000000000007', 'ar-eic@example.com', 'managing_editor');
 
 update public.terms set is_current = false where is_current;
+-- Staging may hold live intents and reports; the assertions below count them.
+delete from public.upload_intents;
+delete from public.accomplishment_reports;
 
 -- Pins.
 select ok(
