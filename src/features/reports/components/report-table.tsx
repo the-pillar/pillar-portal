@@ -16,6 +16,10 @@ import { ReportFileButton } from "./report-file-button"
 const CELL = "px-3 py-2 align-middle"
 // The Name column stays put while the table scrolls sideways.
 const STICKY = "sticky left-0 z-10 bg-card shadow-[1px_0_0_var(--border)]"
+// Its background covers the left end of the focused row's outline, so the
+// cell draws that end itself: left, top and bottom.
+const STICKY_FOCUS =
+  "group-focus-visible/row:shadow-[inset_2px_0_0_var(--ring),inset_0_2px_0_var(--ring),inset_0_-2px_0_var(--ring)]"
 
 /**
  * The report table (EXPERIENCE.md › Report table): Name · Section ·
@@ -121,13 +125,14 @@ export function ReportTable({
                       setStopKey(row.key)
                   }}
                   onKeyDown={(event) => onKeyDown(event, index)}
-                  className="border-b border-border last:border-b-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                  className="group/row border-b border-border last:border-b-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                 >
                   <th
                     scope="row"
                     className={cn(
                       CELL,
                       STICKY,
+                      STICKY_FOCUS,
                       "font-semibold whitespace-nowrap"
                     )}
                   >
