@@ -11,6 +11,7 @@ import {
   recordCopiedTaskAction,
   recordOnboardingAction,
 } from "@/features/members"
+import { getReportStorage, StorageMeter } from "@/features/reports"
 import {
   canCreateTask,
   hasCreatedTaskForViewer,
@@ -66,9 +67,9 @@ export default async function AdminHomePage({
 // admin shell. `my_onboarding` alone decides who gets the tour and checklist
 // (its read failing shows neither); a failed created-task read is recorded
 // and leaves that item to do. A failed quota read is recorded and leaves the
-// Email section out.
+// Email section out, and a failed storage read the Report storage section.
 async function AdminHomeBody({ tourAgain }: { tourAgain: boolean }) {
-  const [cards, onboarding, createdTask, pending, canCreate, quota] =
+  const [cards, onboarding, createdTask, pending, canCreate, quota, storage] =
     await Promise.all([
       Promise.all(ADMIN_HOME_COUNTS.map(readCard)),
       getMyOnboarding(),
@@ -79,6 +80,10 @@ async function AdminHomeBody({ tourAgain }: { tourAgain: boolean }) {
       countPendingApprovalsForViewer(),
       canCreateTask(),
       getEmailQuotaStatus().catch((error: unknown) => {
+        after(() => recordErrorEvent(error, { route: "render (admin)/admin" }))
+        return null
+      }),
+      getReportStorage().catch((error: unknown) => {
         after(() => recordErrorEvent(error, { route: "render (admin)/admin" }))
         return null
       }),
@@ -127,6 +132,20 @@ async function AdminHomeBody({ tourAgain }: { tourAgain: boolean }) {
             Email
           </h2>
           <QuotaMeter status={quota} now={new Date()} className="mt-3" />
+        </section>
+      )}
+      {storage && (
+        <section
+          aria-labelledby="report-storage-heading"
+          className="lg:col-span-2"
+        >
+          <h2
+            id="report-storage-heading"
+            className="font-heading text-heading-sm text-navy"
+          >
+            Report storage
+          </h2>
+          <StorageMeter storage={storage} className="mt-3" />
         </section>
       )}
       <TaskChangesRefresher live />

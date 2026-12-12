@@ -34,6 +34,8 @@ const { state, createClient } = vi.hoisted(() => {
 })
 
 vi.mock("@/lib/supabase/server", () => ({ createClient }))
+// The reports barrel carries server-only code the sources list only names.
+vi.mock("@/features/reports", () => ({ storageBanner: vi.fn() }))
 vi.mock("@/lib/env.server", () => ({
   get isProduction() {
     return state.production

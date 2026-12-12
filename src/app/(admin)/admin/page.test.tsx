@@ -23,6 +23,8 @@ const {
   recordOnboardingAction,
   getEmailQuotaStatus,
   QuotaMeter,
+  getReportStorage,
+  StorageMeter,
 } = vi.hoisted(() => ({
   // Two fixture link cards, so the test can see both counts start
   // together, and a list card between them.
@@ -66,6 +68,8 @@ const {
   recordOnboardingAction: vi.fn(),
   getEmailQuotaStatus: vi.fn(),
   QuotaMeter: vi.fn(() => null),
+  getReportStorage: vi.fn(),
+  StorageMeter: vi.fn(() => null),
 }))
 
 vi.mock("next/server", () => ({
@@ -81,6 +85,7 @@ vi.mock("@/features/members", () => ({
   recordOnboardingAction,
 }))
 vi.mock("@/features/email", () => ({ getEmailQuotaStatus, QuotaMeter }))
+vi.mock("@/features/reports", () => ({ getReportStorage, StorageMeter }))
 vi.mock("@/features/tasks", () => ({
   canCreateTask,
   hasCreatedTaskForViewer: hasCreatedTask,
@@ -108,6 +113,7 @@ beforeEach(() => {
   hasCreatedTask.mockResolvedValue(false)
   canCreateTask.mockResolvedValue(true)
   getEmailQuotaStatus.mockResolvedValue(QUOTA)
+  getReportStorage.mockResolvedValue(null)
 })
 
 const QUOTA = {
@@ -454,6 +460,59 @@ describe("AdminHomePage Email section (Story 4.2)", () => {
     setup()
     const failure = new Error("rpc failed")
     getEmailQuotaStatus.mockRejectedValue(failure)
+
+    expect(await section()).toBeNull()
+    expect(recordErrorEvent).toHaveBeenCalledWith(failure, {
+      route: "render (admin)/admin",
+    })
+    const cards = (await renderCards()) as Element
+    expect(cards.type).toBe(AdminHomeCards)
+  })
+})
+
+describe("AdminHomePage Report storage section (Story 6.4)", () => {
+  const STORAGE = {
+    usedBytes: 212 * 1024 * 1024,
+    limitBytes: 400 * 1024 * 1024,
+    storedReports: 12,
+    averageBytes: 4_000_000,
+  }
+  function setup() {
+    requireAdmin.mockResolvedValue({ role: "editorial_admin" })
+    counts[0].count.mockResolvedValue(0)
+    counts[1].count.mockResolvedValue(0)
+    list.rows.mockResolvedValue([])
+  }
+  const section = async () => {
+    const body = await renderBody()
+    const children = body.props.children as (Element | null)[]
+    // After the cards, the checklist, the tour and the Email section.
+    return children[4] as Element | null
+  }
+
+  it("shows the meter under a Report storage heading", async () => {
+    setup()
+    getReportStorage.mockResolvedValue(STORAGE)
+    const storage = (await section()) as Element
+    const [heading, meter] = storage.props.children as Element[]
+
+    expect(storage.type).toBe("section")
+    expect(heading.props.children).toBe("Report storage")
+    expect(meter.type).toBe(StorageMeter)
+    expect(meter.props).toMatchObject({ storage: STORAGE })
+  })
+
+  it("leaves the section out when the database returns no row", async () => {
+    setup()
+    getReportStorage.mockResolvedValue(null)
+
+    expect(await section()).toBeNull()
+  })
+
+  it("records a failed read, hides the section and keeps the rest", async () => {
+    setup()
+    const failure = new Error("rpc failed")
+    getReportStorage.mockRejectedValue(failure)
 
     expect(await section()).toBeNull()
     expect(recordErrorEvent).toHaveBeenCalledWith(failure, {

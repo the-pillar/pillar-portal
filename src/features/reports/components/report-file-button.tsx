@@ -8,7 +8,8 @@ import { openReportFileAction } from "../actions"
 import { reportErrorMessage } from "../errors"
 
 /**
- * Open file (a PDF opens in this tab) or Download (a Word file), per click:
+ * Open file (a PDF opens in this tab) or Download (a Word file, or any file
+ * the admin table downloads: `download` asks for an attachment), per click:
  * the Server Action mints a 60-second signed URL for this tap only, so no URL
  * is ever rendered into the page. Both navigate this tab, which works in a
  * phone's in-app browser where a new tab opened after an await may be
@@ -20,7 +21,8 @@ export function ReportFileButton({
   fileName,
 }: {
   reportId: string
-  /** A Word file: the response is an attachment, not a tab. */
+  /** A Word file, or a download from the admin table: the response is an
+   *  attachment, not a tab. */
   download: boolean
   fileName: string
 }) {
@@ -32,7 +34,7 @@ export function ReportFileButton({
     setError(null)
     setBusy(true)
     try {
-      const result = await openReportFileAction(reportId)
+      const result = await openReportFileAction(reportId, download)
       if (!result.ok) {
         setError(reportErrorMessage(result.code))
         return

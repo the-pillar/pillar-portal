@@ -1,18 +1,10 @@
-import { StatusBadge, type StatusFamily } from "@/components/status-badge"
+import { StatusBadge } from "@/components/status-badge"
 import { formatInPht } from "@/lib/time"
 
-import type { ReportItem, ReportStatus } from "../queries"
+import type { ReportItem } from "../queries"
 import { dayAndTime } from "../report-window"
+import { REPORT_BADGE, type CardStatus } from "../report-status"
 import { semesterLabel, type Semester } from "../terms"
-
-type CardStatus = ReportStatus | "not_submitted"
-
-const BADGE: Record<CardStatus, { label: string; family: StatusFamily }> = {
-  not_submitted: { label: "Not submitted", family: "neutral" },
-  submitted: { label: "Submitted", family: "progress" },
-  needs_revision: { label: "Needs revision", family: "attention" },
-  accepted: { label: "Accepted", family: "positive" },
-}
 
 // EXPERIENCE.md › Status Lifecycles. A needs-revision card shows its note
 // instead of a status line.
@@ -60,7 +52,7 @@ export function ReportCard({
   children?: React.ReactNode
 }) {
   const status: CardStatus = item?.status ?? "not_submitted"
-  const badge = BADGE[status]
+  const badge = REPORT_BADGE[status]
   const title = reportTitle(semester, academicYear, earlierTerm)
   const Heading = headingLevel === 2 ? "h2" : "h3"
   const statusLine = STATUS_LINE[status]
