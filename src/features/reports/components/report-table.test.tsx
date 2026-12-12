@@ -4,14 +4,37 @@ import "@testing-library/jest-dom/vitest"
 import { cleanup, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import axe from "axe-core"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-vi.mock("../actions", () => ({ openReportFileAction: vi.fn() }))
+vi.mock("../actions", () => ({
+  openReportFileAction: vi.fn(),
+  acceptReportAction: vi.fn(),
+  sendBackReportAction: vi.fn(),
+}))
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+  usePathname: () => "/admin/reports",
+}))
 
 import type { ReportRow } from "../report-table"
 import { ReportTable } from "./report-table"
 
-afterEach(cleanup)
+beforeEach(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+  )
+})
+
+afterEach(() => {
+  cleanup()
+  window.history.replaceState(null, "", "/")
+})
 
 const row = (over: Partial<ReportRow> & { key: string }): ReportRow => ({
   reportId: over.key,
@@ -22,9 +45,14 @@ const row = (over: Partial<ReportRow> & { key: string }): ReportRow => ({
   status: "submitted",
   fileName: `${over.key}.pdf`,
   fileMime: "application/pdf",
+  fileVersion: 1,
   uploadedAt: "2026-12-08T05:00:00Z",
+  canAccept: false,
+  canSendBack: false,
   ...over,
 })
+
+const ID = "00000000-0000-4000-8000-000000000001"
 
 const ROWS = [
   row({ key: "a" }),
@@ -35,6 +63,7 @@ const ROWS = [
     status: "not_submitted",
     fileName: null,
     fileMime: null,
+    fileVersion: null,
     uploadedAt: null,
   }),
 ]
@@ -45,6 +74,7 @@ const table = () => within(screen.getByRole("table"))
 const view = (over: Partial<React.ComponentProps<typeof ReportTable>> = {}) => (
   <ReportTable
     rows={ROWS}
+    termText="1st semester 2026-2027"
     page={1}
     pageCount={1}
     prevHref={null}
@@ -68,7 +98,7 @@ describe("ReportTable", () => {
       "Status",
       "File",
       "Uploaded (PHT)",
-      "Download",
+      "Review and download",
     ])
     const first = screen.getByRole("row", { name: /Member a/ })
     expect(within(first).getByText("Dec 8, 1:00 PM")).toBeInTheDocument()
@@ -233,5 +263,35 @@ describe("ReportTable", () => {
       rules: { "color-contrast": { enabled: false } },
     })
     expect(results.violations).toEqual([])
+  })
+
+  it("keeps an open review drawer, with its ticks and note, when a refresh empties the list", async () => {
+    window.history.replaceState(null, "", `/admin/reports?review=${ID}`)
+    const reviewable = [
+      row({ key: ID, reportId: ID, canAccept: true, canSendBack: true }),
+    ]
+    const { rerender } = render(view({ rows: reviewable }))
+    const first = await screen.findByRole("checkbox", { name: /^Name/ })
+    await userEvent.click(first)
+    await userEvent.type(screen.getByLabelText("Note to the member"), " extra")
+
+    rerender(
+      view({
+        rows: [],
+        empty: {
+          title: "No reports match these filters.",
+          actionLabel: "Show all",
+          href: "/admin/reports",
+        },
+      })
+    )
+
+    expect(
+      screen.getByText("No reports match these filters.")
+    ).toBeInTheDocument()
+    expect(screen.getByRole("checkbox", { name: /^Name/ })).toBeChecked()
+    expect(
+      (screen.getByLabelText("Note to the member") as HTMLTextAreaElement).value
+    ).toMatch(/ extra$/)
   })
 })

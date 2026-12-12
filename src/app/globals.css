@@ -554,26 +554,32 @@
 /* A fade by default, which is all reduced motion gets; the slide is for
    everyone else (written as "not reduce" so the one reduced-motion rule
    below stays the only one). */
-[data-slot="new-task-sheet"][data-state="open"] {
+[data-slot="new-task-sheet"][data-state="open"],
+[data-slot="review-drawer"][data-state="open"] {
   animation: new-task-fade-in var(--motion-sheet-in) var(--ease-drawer) both;
 }
-[data-slot="new-task-sheet"][data-state="closed"] {
+[data-slot="new-task-sheet"][data-state="closed"],
+[data-slot="review-drawer"][data-state="closed"] {
   animation: new-task-fade-out var(--motion-sheet-out) var(--ease-drawer) both;
 }
 @media not all and (prefers-reduced-motion: reduce) {
-  [data-slot="new-task-sheet"][data-state="open"] {
+  [data-slot="new-task-sheet"][data-state="open"],
+  [data-slot="review-drawer"][data-state="open"] {
     animation-name: new-task-in-y;
   }
-  [data-slot="new-task-sheet"][data-state="closed"] {
+  [data-slot="new-task-sheet"][data-state="closed"],
+  [data-slot="review-drawer"][data-state="closed"] {
     animation-name: new-task-out-y;
   }
 }
 @media (min-width: 768px) {
   @media not all and (prefers-reduced-motion: reduce) {
-    [data-slot="new-task-sheet"][data-state="open"] {
+    [data-slot="new-task-sheet"][data-state="open"],
+    [data-slot="review-drawer"][data-state="open"] {
       animation-name: new-task-in-x;
     }
-    [data-slot="new-task-sheet"][data-state="closed"] {
+    [data-slot="new-task-sheet"][data-state="closed"],
+    [data-slot="review-drawer"][data-state="closed"] {
       animation-name: new-task-out-x;
     }
   }

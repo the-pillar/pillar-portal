@@ -1,10 +1,12 @@
 // The reports slice's public surface (AD-2): code outside the slice imports
 // from here only.
 export {
+  acceptReportAction,
   createTermAction,
   finalizeReportUploadAction,
   openReportFileAction,
   replaceReportFileAction,
+  sendBackReportAction,
   setReportWindowAction,
 } from "./actions"
 export type {

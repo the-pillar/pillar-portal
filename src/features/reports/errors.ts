@@ -14,6 +14,11 @@ export const REPORT_ERROR_COPY = {
   "reports.window_closed": "Report uploads just closed for this semester.",
   "reports.stale":
     "Your report changed since this page loaded — reload and try again.",
+  "reports.not_found": "That report is gone — reload the page.",
+  "reports.own_report": "You can't review your own report.",
+  "reports.not_reviewable":
+    "Something changed since you opened this. Review the latest and try again.",
+  "reports.invalid_note": "Add a note so they know what to fix.",
   "reports.open_failed": "Couldn't open the file — try again.",
   "reports.save_failed": "Couldn't save — try again.",
 } as const
@@ -22,4 +27,12 @@ export type ReportErrorCode = keyof typeof REPORT_ERROR_COPY
 
 export function reportErrorMessage(code: ReportErrorCode): string {
   return REPORT_ERROR_COPY[code]
+}
+
+const REVIEW_STALE =
+  "This report was replaced while you were reviewing — reload to see the new file."
+
+/** The review drawer's copy: `reports.stale` speaks to the reviewer here. */
+export function reviewErrorMessage(code: ReportErrorCode): string {
+  return code === "reports.stale" ? REVIEW_STALE : reportErrorMessage(code)
 }

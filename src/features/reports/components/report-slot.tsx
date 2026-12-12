@@ -6,19 +6,10 @@ import { DOCX_TYPE, FileUploader } from "@/features/files"
 import { finalizeReportUploadAction, replaceReportFileAction } from "../actions"
 import type { ReportItem, ReportSlotData } from "../queries"
 import { dueLine, isWindowOpen, windowLine } from "../report-window"
+import { MEMBER_CHECKLIST } from "../review-checklist"
 import { termLabel } from "../terms"
 import { ReportCard } from "./report-card"
 import { ReportFileButton } from "./report-file-button"
-
-// The review checklist's five items, in its words (EXPERIENCE.md › Report
-// uploader).
-const CHECKLIST = [
-  "Name",
-  "Position",
-  'Signature (your own, under "Prepared by")',
-  "At least 3 tasks each month",
-  "Proof for each output (a link or a screenshot)",
-]
 
 const REPORT_PAGE_HREF = "/dashboard/report"
 
@@ -89,7 +80,7 @@ export function ReportSlot({
         Before you upload, check it has:
       </p>
       <ul className="mt-2 list-disc pl-6 text-base">
-        {CHECKLIST.map((item) => (
+        {MEMBER_CHECKLIST.map((item) => (
           <li key={item}>{item}</li>
         ))}
       </ul>

@@ -4,6 +4,7 @@ import { REPORT_BADGE } from "../report-status"
 import type { ReportRow } from "../report-table"
 import { dayAndTime } from "../report-window"
 import { ReportFileButton } from "./report-file-button"
+import { ReviewButton } from "./review-button"
 
 /**
  * The report table's rows on a phone: one block per row, so the status, the
@@ -43,7 +44,8 @@ export function ReportList({ rows }: { rows: readonly ReportRow[] }) {
                     </p>
                   ) : null}
                 </div>
-                <div className="max-w-[50%] shrink-0">
+                <div className="flex max-w-[50%] shrink-0 flex-wrap justify-end gap-2">
+                  <ReviewButton row={row} />
                   <ReportFileButton
                     reportId={row.reportId}
                     download

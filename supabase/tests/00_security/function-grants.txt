@@ -209,3 +209,12 @@ authenticated public.report_capabilities(uuid[])
 authenticated private.files_storage_used()
 authenticated public.report_storage_status()
 authenticated public.count_reports_to_review()
+
+# reports_review: accept and send back a report, and what the caller may do
+# (Story 6.5; private.report_notice_payload and
+# private.email_send_check_report_notice have no grant: definer code and the
+# sender call them)
+authenticated private.report_review_allowed(uuid, text)
+authenticated public.report_review_capabilities(uuid[])
+authenticated public.accept_report(uuid, integer)
+authenticated public.send_back_report(uuid, text, integer)
