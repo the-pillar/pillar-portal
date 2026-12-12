@@ -111,6 +111,7 @@ export type ReportRecord = {
   status: Exclude<CardStatus, "not_submitted">
   fileName: string
   fileMime: string
+  fileVersion: number
   fileUploadedAt: string
   deskId: string | null
   positionIds: readonly string[]
@@ -142,7 +143,13 @@ export type ReportRow = {
   status: CardStatus
   fileName: string | null
   fileMime: string | null
+  /** Null on a Not submitted row. */
+  fileVersion: number | null
   uploadedAt: string | null
+  /** `report_review_capabilities`: the database offers Accept. */
+  canAccept: boolean
+  /** The database offers Send back. */
+  canSendBack: boolean
 }
 
 /**
@@ -180,7 +187,10 @@ export function buildRows(
       status: report.status,
       fileName: report.fileName,
       fileMime: report.fileMime,
+      fileVersion: report.fileVersion,
       uploadedAt: report.fileUploadedAt,
+      canAccept: false,
+      canSendBack: false,
     })),
     ...members
       .filter((member) => !submitted.has(member.id))
@@ -196,7 +206,10 @@ export function buildRows(
           status: "not_submitted",
           fileName: null,
           fileMime: null,
+          fileVersion: null,
           uploadedAt: null,
+          canAccept: false,
+          canSendBack: false,
         }
       }),
   ]
@@ -277,6 +290,26 @@ export function viewRows(
     page: paginate(filterByStatus(narrowed, filters.status), filters.page),
     noReports: allRows.every((row) => row.status === "not_submitted"),
   }
+}
+
+export type ReviewCapability = { canAccept: boolean; canSendBack: boolean }
+
+/**
+ * `rows` with the database's word on Review (`report_review_capabilities`),
+ * looked up by report id. A row the map doesn't name offers nothing.
+ */
+export function withReviewCapabilities(
+  rows: readonly ReportRow[],
+  capabilities: ReadonlyMap<string, ReviewCapability>
+): ReportRow[] {
+  return rows.map((row) => {
+    const capability = row.reportId ? capabilities.get(row.reportId) : undefined
+    return {
+      ...row,
+      canAccept: capability?.canAccept === true,
+      canSendBack: capability?.canSendBack === true,
+    }
+  })
 }
 
 export type EarlierWaiting = { label: string; count: number; href: string }

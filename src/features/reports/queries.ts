@@ -9,6 +9,7 @@ import {
   type DirectoryMember,
   type EarlierWaiting,
   type ReportRecord,
+  type ReviewCapability,
   type TableReference,
   type TermOption,
 } from "./report-table"
@@ -309,7 +310,7 @@ export async function getReportTableData(
     supabase
       .from("accomplishment_reports")
       .select(
-        "id, member_id, status, file_name, file_mime, file_uploaded_at, desk_id, position_ids, members!accomplishment_reports_member_id_fkey(name)"
+        "id, member_id, status, file_name, file_mime, file_version, file_uploaded_at, desk_id, position_ids, members!accomplishment_reports_member_id_fkey(name)"
       )
       .eq("term_id", termId),
     supabase.from("member_directory").select("id, name, positions"),
@@ -334,6 +335,7 @@ export async function getReportTableData(
       status: row.status,
       fileName: row.file_name,
       fileMime: row.file_mime,
+      fileVersion: row.file_version,
       fileUploadedAt: row.file_uploaded_at,
       deskId: row.desk_id,
       positionIds: row.position_ids,
@@ -365,6 +367,29 @@ export async function getReportTableData(
         : []
     ),
   }
+}
+
+/**
+ * What the viewer may do with each of these reports
+ * (`report_review_capabilities`), by report id. A failed read throws.
+ */
+export async function getReviewCapabilities(
+  ids: readonly string[]
+): Promise<Map<string, ReviewCapability>> {
+  if (ids.length === 0) return new Map()
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc("report_review_capabilities", {
+    ids: [...ids],
+  })
+  if (error) {
+    throw new Error(`getReviewCapabilities: ${error.message}`, { cause: error })
+  }
+  return new Map(
+    (data ?? []).map((row) => [
+      row.report_id,
+      { canAccept: row.can_accept, canSendBack: row.can_send_back },
+    ])
+  )
 }
 
 /**

@@ -6,11 +6,13 @@ const {
   getTableReference,
   getReportTableData,
   getEarlierReportsWaiting,
+  getReviewCapabilities,
 } = vi.hoisted(() => ({
   getTerms: vi.fn(),
   getTableReference: vi.fn(),
   getReportTableData: vi.fn(),
   getEarlierReportsWaiting: vi.fn(),
+  getReviewCapabilities: vi.fn(),
 }))
 
 vi.mock("../queries", () => ({
@@ -18,6 +20,7 @@ vi.mock("../queries", () => ({
   getTableReference,
   getReportTableData,
   getEarlierReportsWaiting,
+  getReviewCapabilities,
 }))
 vi.mock("./report-filters", () => ({ ReportFilterBar: () => null }))
 vi.mock("./report-table", () => ({ ReportTable: () => null }))
@@ -67,6 +70,7 @@ function setup() {
         status: "submitted",
         fileName: "a.pdf",
         fileMime: "application/pdf",
+        fileVersion: 3,
         fileUploadedAt: "2026-12-02T00:00:00Z",
         deskId: "layout",
         positionIds: ["staff_layout_artist"],
@@ -78,6 +82,7 @@ function setup() {
     ],
   })
   getEarlierReportsWaiting.mockResolvedValue([])
+  getReviewCapabilities.mockResolvedValue(new Map())
 }
 
 const render = async (params: Record<string, string> = {}) =>
@@ -106,6 +111,33 @@ describe("ReportsTableSection", () => {
       (table?.props.rows as { name: string }[]).map((r) => r.name)
     ).toEqual(["Ana", "Ben"])
     expect(table?.props).toMatchObject({ page: 1, pageCount: 1, empty: null })
+  })
+
+  it("asks for the capabilities of the shown page's reports only and puts them on the rows", async () => {
+    setup()
+    getReviewCapabilities.mockResolvedValue(
+      new Map([["r1", { canAccept: true, canSendBack: true }]])
+    )
+    const table = (await render()).find((el) => el.type === ReportTable)
+
+    expect(getReviewCapabilities).toHaveBeenCalledWith(["r1"])
+    const rows = table?.props.rows as {
+      name: string
+      fileVersion: number | null
+      canAccept: boolean
+      canSendBack: boolean
+    }[]
+    expect(rows.find((r) => r.name === "Ana")).toMatchObject({
+      fileVersion: 3,
+      canAccept: true,
+      canSendBack: true,
+    })
+    expect(rows.find((r) => r.name === "Ben")).toMatchObject({
+      fileVersion: null,
+      canAccept: false,
+      canSendBack: false,
+    })
+    expect(table?.props.termText).toBe("1st semester 2026-2027")
   })
 
   it("applies the URL's term and status, falling back on junk", async () => {

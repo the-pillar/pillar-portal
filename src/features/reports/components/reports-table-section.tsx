@@ -5,6 +5,7 @@ import type { FilterChipData } from "@/components/filter-chips"
 import {
   getEarlierReportsWaiting,
   getReportTableData,
+  getReviewCapabilities,
   getTableReference,
   getTerms,
 } from "../queries"
@@ -19,6 +20,7 @@ import {
   STATUS_FILTERS,
   viewRows,
   waitingLine,
+  withReviewCapabilities,
 } from "../report-table"
 import { termLabel } from "../terms"
 import { ReportFilterBar } from "./report-filters"
@@ -61,6 +63,10 @@ export async function ReportsTableSection({
     filters
   )
   const termText = termLabel(filters.term)
+  const capabilities = await getReviewCapabilities(
+    view.page.rows.flatMap((row) => (row.reportId ? [row.reportId] : []))
+  )
+  const rows = withReviewCapabilities(view.page.rows, capabilities)
 
   const chips: FilterChipData[] = STATUS_FILTERS.map((status) => ({
     value: status,
@@ -94,7 +100,8 @@ export async function ReportsTableSection({
         </p>
       ))}
       <ReportTable
-        rows={page.rows}
+        rows={rows}
+        termText={termText}
         page={page.page}
         pageCount={page.pageCount}
         prevHref={

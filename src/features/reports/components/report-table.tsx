@@ -13,6 +13,8 @@ import { rowFocusTarget, type EmptyView, type ReportRow } from "../report-table"
 import { dayAndTime } from "../report-window"
 import { ReportFileButton } from "./report-file-button"
 import { ReportList } from "./report-list"
+import { ReviewButton } from "./review-button"
+import { ReviewDrawer } from "./review-drawer"
 
 const CELL = "px-3 py-2 align-middle"
 // The Name column stays put while the table scrolls sideways.
@@ -24,7 +26,7 @@ const STICKY_FOCUS =
 
 /**
  * The report table (EXPERIENCE.md › Report table): Name · Section ·
- * Positions · Status · File · Uploaded (PHT) · Download. Focus is a roving
+ * Positions · Status · File · Uploaded (PHT) · Review and Download. Focus is a roving
  * tabindex over the rows: Tab enters on one row, the up and down arrows (and
  * Home and End) move between rows, and Tab from a row reaches its Download.
  * Below `md` the same rows are a list (`ReportList`); between `md` and `lg`
@@ -33,6 +35,7 @@ const STICKY_FOCUS =
  */
 export function ReportTable({
   rows,
+  termText,
   page,
   pageCount,
   prevHref,
@@ -40,6 +43,8 @@ export function ReportTable({
   empty,
 }: {
   rows: readonly ReportRow[]
+  /** The shown semester, "1st semester 2026-2027". */
+  termText: string
   page: number
   pageCount: number
   prevHref: string | null
@@ -49,21 +54,18 @@ export function ReportTable({
   const [stopKey, setStopKey] = useState<string | null>(null)
   const [refs] = useState(() => new Map<number, HTMLTableRowElement>())
 
-  if (empty) {
-    return (
-      <EmptyState title={empty.title}>
-        <Link
-          href={empty.href}
-          className={cn(
-            buttonVariants({ variant: "outline" }),
-            "mt-2 min-h-11"
-          )}
-        >
-          {empty.actionLabel}
-        </Link>
-      </EmptyState>
-    )
-  }
+  // The drawer sits in the same place whether or not there are rows, so a
+  // refresh that empties the list never remounts it (and loses its ticks).
+  const emptyNode = empty ? (
+    <EmptyState title={empty.title}>
+      <Link
+        href={empty.href}
+        className={cn(buttonVariants({ variant: "outline" }), "mt-2 min-h-11")}
+      >
+        {empty.actionLabel}
+      </Link>
+    </EmptyState>
+  ) : null
 
   function onKeyDown(
     event: React.KeyboardEvent<HTMLTableRowElement>,
@@ -79,8 +81,8 @@ export function ReportTable({
   // The row that remembers the tab stop; the first row when it left the page.
   const activeKey = rows.some((r) => r.key === stopKey) ? stopKey : rows[0]?.key
 
-  return (
-    <div>
+  const content = (
+    <>
       {/* `relative` keeps the sr-only column label inside this scroller; without
           it the label widens the whole page on a narrow screen. */}
       <div className="relative hidden overflow-x-auto rounded-lg bg-card shadow-card md:block">
@@ -107,7 +109,7 @@ export function ReportTable({
                 Uploaded (PHT)
               </th>
               <th scope="col" className={cn(CELL, "font-medium")}>
-                <span className="sr-only">Download</span>
+                <span className="sr-only">Review and download</span>
               </th>
             </tr>
           </thead>
@@ -164,13 +166,16 @@ export function ReportTable({
                     )}
                   </td>
                   <td className={cn(CELL, "text-right")}>
-                    {row.reportId && row.fileName ? (
-                      <ReportFileButton
-                        reportId={row.reportId}
-                        download
-                        fileName={row.fileName}
-                      />
-                    ) : null}
+                    <div className="flex items-start justify-end gap-2">
+                      <ReviewButton row={row} />
+                      {row.reportId && row.fileName ? (
+                        <ReportFileButton
+                          reportId={row.reportId}
+                          download
+                          fileName={row.fileName}
+                        />
+                      ) : null}
+                    </div>
                   </td>
                 </tr>
               )
@@ -181,7 +186,14 @@ export function ReportTable({
       <div className="md:hidden">
         <ReportList rows={rows} />
       </div>
-      {pageCount > 1 ? (
+    </>
+  )
+
+  return (
+    <div>
+      {emptyNode ?? content}
+      <ReviewDrawer rows={rows} termText={termText} />
+      {!emptyNode && pageCount > 1 ? (
         <nav
           aria-label="Report pages"
           className="mt-4 flex items-center justify-center gap-4"

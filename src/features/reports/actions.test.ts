@@ -47,10 +47,12 @@ vi.mock("@/features/files", () => ({
 }))
 
 import {
+  acceptReportAction,
   createTermAction,
   finalizeReportUploadAction,
   openReportFileAction,
   replaceReportFileAction,
+  sendBackReportAction,
   setReportWindowAction,
 } from "./actions"
 
@@ -468,5 +470,102 @@ describe("openReportFileAction", () => {
 
     expect(await openReportFileAction("nope")).toMatchObject({ ok: false })
     expect(after).toHaveBeenCalledTimes(2)
+  })
+})
+
+const REPORT = "00000000-0000-4000-8000-000000000001"
+
+describe("acceptReportAction", () => {
+  it("calls accept_report with the version and revalidates both areas", async () => {
+    rpc.mockResolvedValue({ data: null, error: null })
+
+    expect(
+      await acceptReportAction({ reportId: REPORT, fileVersion: 2 })
+    ).toEqual({ ok: true })
+    expect(rpc).toHaveBeenCalledWith("accept_report", {
+      report_id: REPORT,
+      expected_file_version: 2,
+    })
+    expect(revalidatePath).toHaveBeenCalledWith("/(admin)/admin", "layout")
+    expect(revalidatePath).toHaveBeenCalledWith("/(member)/dashboard", "layout")
+  })
+
+  it("answers a malformed input without calling", async () => {
+    expect(await acceptReportAction({ reportId: "x", fileVersion: 1 })).toEqual(
+      {
+        ok: false,
+        code: "reports.save_failed",
+      }
+    )
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it.each(["reports.stale", "reports.not_reviewable", "reports.own_report"])(
+    "returns %s as is, unrecorded and without revalidating",
+    async (code) => {
+      rpc.mockResolvedValue({ data: null, error: { message: code } })
+
+      expect(
+        await acceptReportAction({ reportId: REPORT, fileVersion: 1 })
+      ).toEqual({ ok: false, code })
+      expect(after).not.toHaveBeenCalled()
+      expect(revalidatePath).not.toHaveBeenCalled()
+    }
+  )
+
+  it("maps an unknown fault to save_failed and records it", async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: "boom" } })
+
+    expect(
+      await acceptReportAction({ reportId: REPORT, fileVersion: 1 })
+    ).toEqual({ ok: false, code: "reports.save_failed" })
+    expect(after).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe("sendBackReportAction", () => {
+  it("calls send_back_report with the trimmed note and revalidates both areas", async () => {
+    rpc.mockResolvedValue({ data: null, error: null })
+
+    expect(
+      await sendBackReportAction({
+        reportId: REPORT,
+        fileVersion: 3,
+        note: "  Missing: signature ",
+      })
+    ).toEqual({ ok: true })
+    expect(rpc).toHaveBeenCalledWith("send_back_report", {
+      report_id: REPORT,
+      note: "Missing: signature",
+      expected_file_version: 3,
+    })
+    expect(revalidatePath).toHaveBeenCalledWith("/(admin)/admin", "layout")
+    expect(revalidatePath).toHaveBeenCalledWith("/(member)/dashboard", "layout")
+  })
+
+  it("answers a blank or over-long note without calling", async () => {
+    for (const note of ["  ", "x".repeat(5001)]) {
+      expect(
+        await sendBackReportAction({ reportId: REPORT, fileVersion: 1, note })
+      ).toEqual({ ok: false, code: "reports.invalid_note" })
+    }
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it("returns a refusal's code as is and records an unknown fault", async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: "reports.stale" } })
+    const input = { reportId: REPORT, fileVersion: 1, note: "n" }
+    expect(await sendBackReportAction(input)).toEqual({
+      ok: false,
+      code: "reports.stale",
+    })
+    expect(after).not.toHaveBeenCalled()
+
+    rpc.mockResolvedValue({ data: null, error: { message: "boom" } })
+    expect(await sendBackReportAction(input)).toEqual({
+      ok: false,
+      code: "reports.save_failed",
+    })
+    expect(after).toHaveBeenCalledTimes(1)
   })
 })

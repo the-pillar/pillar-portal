@@ -63,3 +63,17 @@ export const replaceTargetSchema = z.object({
 })
 
 export const reportIdSchema = z.uuid()
+
+/** The longest revision note the database accepts. */
+export const REVIEW_NOTE_MAX = 5000
+
+/** The report and file version a reviewer opened. */
+export const acceptReportSchema = z.object({
+  reportId: z.uuid(),
+  fileVersion: z.number().int().min(1),
+})
+
+/** Send back: the same, plus the note (trimmed, 1 to 5,000 characters). */
+export const sendBackReportSchema = acceptReportSchema.extend({
+  note: z.string().trim().min(1).max(REVIEW_NOTE_MAX),
+})

@@ -19,10 +19,12 @@ import { phtInputToUtc } from "@/lib/time"
 
 import type { ReportErrorCode } from "./errors"
 import {
+  acceptReportSchema,
   replaceTargetSchema,
   reportIdSchema,
   reportUploadIdSchema,
   reportWindowSchema,
+  sendBackReportSchema,
   termCreateSchema,
 } from "./schemas"
 import type { Semester } from "./terms"
@@ -321,4 +323,88 @@ export async function openReportFileAction(
     return { ok: false, code: "reports.open_failed" }
   }
   return { ok: true, url }
+}
+
+// The codes accept_report and send_back_report raise that the drawer has copy
+// for. Anything else is `reports.save_failed`, recorded after the response.
+const REVIEW_ERROR_CODES: ReadonlySet<ReportErrorCode> = new Set([
+  "auth.not_active",
+  "reports.not_admin",
+  "reports.not_found",
+  "reports.own_report",
+  "reports.stale",
+  "reports.not_reviewable",
+  "reports.invalid_note",
+])
+
+/**
+ * Accepts a report (AD-3): accept_report decides who may, and whether the
+ * file is still the version the reviewer opened and the status still allows
+ * it. This parses, calls it, maps the error and revalidates the admin and
+ * member areas.
+ */
+export async function acceptReportAction(
+  input: unknown
+): Promise<ReportCommandState> {
+  const parsed = acceptReportSchema.safeParse(input)
+  if (!parsed.success) return { ok: false, code: "reports.save_failed" }
+
+  const supabase = await createClient()
+  const { error } = await supabase.rpc("accept_report", {
+    report_id: parsed.data.reportId,
+    expected_file_version: parsed.data.fileVersion,
+  })
+  if (error) {
+    return {
+      ok: false,
+      code: mapCommandError(error, REVIEW_ERROR_CODES, "reports.save_failed", {
+        route: "action acceptReportAction",
+        entityType: "report",
+        entityId: parsed.data.reportId,
+      }),
+    }
+  }
+
+  revalidatePath(ADMIN_AREA, "layout")
+  revalidatePath(MEMBER_AREA, "layout")
+  return { ok: true }
+}
+
+/**
+ * Sends a report back with a note (AD-3): send_back_report queues the
+ * member's one report_notice email in its own transaction. A blank or
+ * over-long note returns `reports.invalid_note` without calling.
+ */
+export async function sendBackReportAction(
+  input: unknown
+): Promise<ReportCommandState> {
+  const parsed = sendBackReportSchema.safeParse(input)
+  if (!parsed.success) {
+    const note = parsed.error.issues.some((issue) => issue.path[0] === "note")
+    return {
+      ok: false,
+      code: note ? "reports.invalid_note" : "reports.save_failed",
+    }
+  }
+
+  const supabase = await createClient()
+  const { error } = await supabase.rpc("send_back_report", {
+    report_id: parsed.data.reportId,
+    note: parsed.data.note,
+    expected_file_version: parsed.data.fileVersion,
+  })
+  if (error) {
+    return {
+      ok: false,
+      code: mapCommandError(error, REVIEW_ERROR_CODES, "reports.save_failed", {
+        route: "action sendBackReportAction",
+        entityType: "report",
+        entityId: parsed.data.reportId,
+      }),
+    }
+  }
+
+  revalidatePath(ADMIN_AREA, "layout")
+  revalidatePath(MEMBER_AREA, "layout")
+  return { ok: true }
 }

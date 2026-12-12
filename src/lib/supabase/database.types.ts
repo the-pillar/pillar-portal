@@ -1053,6 +1053,10 @@ export type Database = {
       }
     }
     Functions: {
+      accept_report: {
+        Args: { expected_file_version: number; report_id: string }
+        Returns: undefined
+      }
       add_deliverable_links: {
         Args: { slot_id: string; urls: string[] }
         Returns: undefined
@@ -1295,6 +1299,14 @@ export type Database = {
           report_id: string
         }[]
       }
+      report_review_capabilities: {
+        Args: { ids: string[] }
+        Returns: {
+          can_accept: boolean
+          can_send_back: boolean
+          report_id: string
+        }[]
+      }
       report_storage_status: {
         Args: never
         Returns: {
@@ -1315,6 +1327,10 @@ export type Database = {
         Returns: undefined
       }
       run_retention: { Args: never; Returns: Json }
+      send_back_report: {
+        Args: { expected_file_version: number; note: string; report_id: string }
+        Returns: undefined
+      }
       send_back_task: {
         Args: { note: string; task_id: string }
         Returns: undefined

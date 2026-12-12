@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest"
 
-import { reportWindowSchema, termCreateSchema } from "./schemas"
+import {
+  acceptReportSchema,
+  reportWindowSchema,
+  sendBackReportSchema,
+  termCreateSchema,
+} from "./schemas"
 
 describe("termCreateSchema", () => {
   it("accepts a school year and a semester", () => {
@@ -58,5 +63,33 @@ describe("reportWindowSchema", () => {
       reportWindowSchema.safeParse({ opensAt: "soon", closesAt: "later" })
         .success
     ).toBe(false)
+  })
+})
+
+describe("the review schemas", () => {
+  const REPORT = "00000000-0000-4000-8000-000000000001"
+
+  it("take a report id and a file version", () => {
+    expect(
+      acceptReportSchema.safeParse({ reportId: REPORT, fileVersion: 1 }).success
+    ).toBe(true)
+    expect(
+      acceptReportSchema.safeParse({ reportId: "x", fileVersion: 1 }).success
+    ).toBe(false)
+    expect(
+      acceptReportSchema.safeParse({ reportId: REPORT, fileVersion: 0 }).success
+    ).toBe(false)
+  })
+
+  it("trim the note and refuse a blank or 5,001-character one", () => {
+    const parse = (note: string) =>
+      sendBackReportSchema.safeParse({ reportId: REPORT, fileVersion: 1, note })
+    expect(parse("  Missing: name ")).toMatchObject({
+      success: true,
+      data: { note: "Missing: name" },
+    })
+    expect(parse("  ").success).toBe(false)
+    expect(parse("x".repeat(5000)).success).toBe(true)
+    expect(parse("x".repeat(5001)).success).toBe(false)
   })
 })

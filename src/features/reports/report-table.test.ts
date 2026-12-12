@@ -16,6 +16,7 @@ import {
   type ReportRecord,
   type TableReference,
   type TermOption,
+  withReviewCapabilities,
 } from "./report-table"
 
 const T1: TermOption = {
@@ -59,6 +60,7 @@ function report(over: Partial<ReportRecord> & { id: string }): ReportRecord {
     status: "submitted",
     fileName: "a.pdf",
     fileMime: "application/pdf",
+    fileVersion: 1,
     fileUploadedAt: "2026-12-02T01:00:00Z",
     deskId: "layout",
     positionIds: ["staff_layout_artist"],
@@ -466,5 +468,37 @@ describe("rowFocusTarget", () => {
     expect(rowFocusTarget("Home", 2, 2)).toBe(0)
     expect(rowFocusTarget("End", 0, 2)).toBe(2)
     expect(rowFocusTarget("a", 0, 2)).toBeNull()
+  })
+})
+
+describe("withReviewCapabilities", () => {
+  it("sets Accept and Send back from the map, and nothing for a row it doesn't name", () => {
+    const rows = buildRows(
+      [report({ id: "a" }), report({ id: "b" })],
+      [],
+      REFERENCE
+    )
+    const result = withReviewCapabilities(
+      rows,
+      new Map([["a", { canAccept: false, canSendBack: true }]])
+    )
+
+    expect(result.map((r) => [r.reportId, r.canAccept, r.canSendBack])).toEqual(
+      [
+        ["a", false, true],
+        ["b", false, false],
+      ]
+    )
+    expect(result[0].fileVersion).toBe(1)
+  })
+
+  it("never offers a Not submitted row anything", () => {
+    const rows = buildRows([], [member("m1", "Ana", [])], REFERENCE)
+    expect(
+      withReviewCapabilities(
+        rows,
+        new Map([["m1", { canAccept: true, canSendBack: true }]])
+      )[0]
+    ).toMatchObject({ canAccept: false, canSendBack: false, fileVersion: null })
   })
 })

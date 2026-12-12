@@ -9,8 +9,12 @@ import { EmailShell } from "./shell"
 import { templates } from "./templates"
 
 describe("renderEmail", () => {
-  it("registers the reminder and sent back templates", () => {
-    expect(Object.keys(templates)).toEqual(["reminder", "sent_back"])
+  it("registers the reminder, sent back and report notice templates", () => {
+    expect(Object.keys(templates)).toEqual([
+      "report_notice",
+      "reminder",
+      "sent_back",
+    ])
   })
 
   it("maps an unknown template to email.unknown_template", async () => {
