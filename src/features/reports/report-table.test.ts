@@ -60,6 +60,7 @@ function report(over: Partial<ReportRecord> & { id: string }): ReportRecord {
     status: "submitted",
     fileName: "a.pdf",
     fileMime: "application/pdf",
+    fileSize: 1000,
     fileVersion: 1,
     fileUploadedAt: "2026-12-02T01:00:00Z",
     deskId: "layout",
@@ -257,6 +258,28 @@ describe("buildRows", () => {
       REFERENCE
     )
     expect(rows.map((row) => row.key)).toEqual(["r0", "r1", "r2"])
+  })
+})
+
+describe("viewRows files", () => {
+  it("lists every filtered row with a file across pages, none without", () => {
+    const reports = Array.from({ length: 60 }, (_, i) =>
+      report({ id: `r${String(i).padStart(2, "0")}`, fileSize: 100 + i })
+    )
+    const rows = buildRows(
+      reports,
+      [{ id: "m-x", name: "Zed", positions: [] }],
+      REFERENCE
+    )
+    const all = viewRows(rows, { section: "all", status: "all", page: 1 })
+    expect(all.page.rows).toHaveLength(50)
+    expect(all.files).toHaveLength(60)
+    const notSubmitted = viewRows(rows, {
+      section: "all",
+      status: "not_submitted",
+      page: 1,
+    })
+    expect(notSubmitted.files).toEqual([])
   })
 })
 

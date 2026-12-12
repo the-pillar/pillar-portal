@@ -1,4 +1,5 @@
 import { StatusBadge } from "@/components/status-badge"
+import { Checkbox } from "@/components/ui/checkbox"
 
 import { REPORT_BADGE } from "../report-status"
 import type { ReportRow } from "../report-table"
@@ -10,7 +11,16 @@ import { ReviewButton } from "./review-button"
  * The report table's rows on a phone: one block per row, so the status, the
  * file and its Download show without scrolling sideways.
  */
-export function ReportList({ rows }: { rows: readonly ReportRow[] }) {
+export function ReportList({
+  rows,
+  selected,
+  onToggle,
+}: {
+  rows: readonly ReportRow[]
+  /** Report ids ticked for export. */
+  selected: ReadonlySet<string>
+  onToggle: (reportId: string) => void
+}) {
   return (
     <ul
       aria-label="Reports"
@@ -24,7 +34,17 @@ export function ReportList({ rows }: { rows: readonly ReportRow[] }) {
             className="flex flex-col gap-1 border-b border-border px-3.5 py-3 last:border-b-0"
           >
             <div className="flex items-start justify-between gap-3">
-              <p className="min-w-0 font-semibold break-words">{row.name}</p>
+              <div className="flex min-w-0 items-start gap-3">
+                {row.reportId && row.fileName ? (
+                  <Checkbox
+                    className="mt-1"
+                    checked={selected.has(row.reportId)}
+                    aria-label={`Select ${row.name}'s report`}
+                    onCheckedChange={() => onToggle(row.reportId!)}
+                  />
+                ) : null}
+                <p className="min-w-0 font-semibold break-words">{row.name}</p>
+              </div>
               <span className="shrink-0">
                 <StatusBadge family={badge.family} label={badge.label} />
               </span>

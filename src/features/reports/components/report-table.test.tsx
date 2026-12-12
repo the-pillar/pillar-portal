@@ -45,6 +45,7 @@ const row = (over: Partial<ReportRow> & { key: string }): ReportRow => ({
   status: "submitted",
   fileName: `${over.key}.pdf`,
   fileMime: "application/pdf",
+  fileSize: 1000,
   fileVersion: 1,
   uploadedAt: "2026-12-08T05:00:00Z",
   canAccept: false,
@@ -63,6 +64,7 @@ const ROWS = [
     status: "not_submitted",
     fileName: null,
     fileMime: null,
+    fileSize: null,
     fileVersion: null,
     uploadedAt: null,
   }),
@@ -80,6 +82,14 @@ const view = (over: Partial<React.ComponentProps<typeof ReportTable>> = {}) => (
     prevHref={null}
     nextHref={null}
     empty={null}
+    files={ROWS.flatMap((r) =>
+      r.reportId && r.fileSize !== null
+        ? [{ reportId: r.reportId, fileSize: r.fileSize }]
+        : []
+    )}
+    scopeKey="t|all|all"
+    maxBytes={150 * 1024 * 1024}
+    zipName="ThePillar_Reports_1stSem_2026-2027.zip"
     {...over}
   />
 )

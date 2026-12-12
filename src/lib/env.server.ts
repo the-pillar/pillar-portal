@@ -40,6 +40,9 @@ const DEFAULT_EMAIL_DAILY_LIMIT = 100
 const DEFAULT_EMAIL_MONTHLY_LIMIT = 3000
 const DEFAULT_EMAIL_CONFIRMATION_CAP = 30
 
+// The report ZIP export's byte cap: 150 MB (EXPERIENCE.md › ZIP export).
+const DEFAULT_EXPORT_MAX_BYTES = 150 * 1024 * 1024
+
 const positiveInteger = z.coerce
   .number({ error: "must be a positive whole number" })
   .int({ error: "must be a positive whole number" })
@@ -106,6 +109,8 @@ export const serverEnvSchema = z.object({
   EMAIL_DAILY_LIMIT: optional(positiveInteger),
   EMAIL_MONTHLY_LIMIT: optional(positiveInteger),
   EMAIL_CONFIRMATION_DAILY_CAP: optional(positiveInteger),
+  // The most bytes one report ZIP export may hold; default 150 MB.
+  EXPORT_MAX_BYTES: optional(positiveInteger),
 })
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>
@@ -227,3 +232,7 @@ export const emailConfig = {
   confirmationCap:
     serverEnv.EMAIL_CONFIRMATION_DAILY_CAP ?? DEFAULT_EMAIL_CONFIRMATION_CAP,
 } as const
+
+/** The most bytes one report ZIP export may hold (the browser gets it as a prop). */
+export const exportMaxBytes =
+  serverEnv.EXPORT_MAX_BYTES ?? DEFAULT_EXPORT_MAX_BYTES

@@ -29,3 +29,25 @@ export async function createSignedReadUrl(
   if (error || !data) return null
   return data.signedUrl
 }
+
+/**
+ * One stored file's bytes, read through a URL minted right now under the
+ * caller's own session (so the storage policy decides, and the 60 seconds
+ * start with this read, not with the caller's plan). Null when Storage
+ * refuses, answers with anything but 200, or the read is cut short or
+ * aborted by `signal`. Reports are 10 MB at most: the file is held whole.
+ */
+export async function readStoredFile(
+  path: string,
+  signal?: AbortSignal
+): Promise<Buffer | null> {
+  const url = await createSignedReadUrl(path)
+  if (!url) return null
+  try {
+    const response = await fetch(url, { signal, cache: "no-store" })
+    if (!response.ok) return null
+    return Buffer.from(await response.arrayBuffer())
+  } catch {
+    return null
+  }
+}

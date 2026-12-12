@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   acceptReportSchema,
+  exportRequestSchema,
   reportWindowSchema,
   sendBackReportSchema,
   termCreateSchema,
@@ -91,5 +92,30 @@ describe("the review schemas", () => {
     expect(parse("  ").success).toBe(false)
     expect(parse("x".repeat(5000)).success).toBe(true)
     expect(parse("x".repeat(5001)).success).toBe(false)
+  })
+})
+
+describe("exportRequestSchema", () => {
+  const A = "00000000-0000-4000-8000-000000000001"
+  const B = "00000000-0000-4000-8000-000000000002"
+
+  it("accepts ids, each once, even past 100 (the route refuses those with its own code)", () => {
+    expect(exportRequestSchema.safeParse({ ids: [A, B] }).success).toBe(true)
+    const many = Array.from(
+      { length: 130 },
+      (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`
+    )
+    expect(exportRequestSchema.safeParse({ ids: many }).success).toBe(true)
+  })
+
+  it.each([
+    ["empty", { ids: [] }],
+    ["missing", {}],
+    ["repeated", { ids: [A, A] }],
+    ["not uuids", { ids: ["x"] }],
+    ["extra keys", { ids: [A], more: 1 }],
+    ["not an array", { ids: A }],
+  ])("refuses ids that are %s", (_label, body) => {
+    expect(exportRequestSchema.safeParse(body).success).toBe(false)
   })
 })

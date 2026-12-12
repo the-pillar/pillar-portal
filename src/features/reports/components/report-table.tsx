@@ -6,11 +6,18 @@ import Link from "next/link"
 import { EmptyState } from "@/components/empty-state"
 import { StatusBadge } from "@/components/status-badge"
 import { buttonVariants } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { cn } from "@/lib/utils"
 
 import { REPORT_BADGE } from "../report-status"
-import { rowFocusTarget, type EmptyView, type ReportRow } from "../report-table"
+import {
+  rowFocusTarget,
+  type EmptyView,
+  type ExportableFile,
+  type ReportRow,
+} from "../report-table"
 import { dayAndTime } from "../report-window"
+import { ExportBar } from "./export-bar"
 import { ReportFileButton } from "./report-file-button"
 import { ReportList } from "./report-list"
 import { ReviewButton } from "./review-button"
@@ -41,6 +48,10 @@ export function ReportTable({
   prevHref,
   nextHref,
   empty,
+  files,
+  scopeKey,
+  maxBytes,
+  zipName,
 }: {
   rows: readonly ReportRow[]
   /** The shown semester, "1st semester 2026-2027". */
@@ -50,7 +61,64 @@ export function ReportTable({
   prevHref: string | null
   nextHref: string | null
   empty: EmptyView | null
+  /** Every filtered row with a file, across pages: what select all takes. */
+  files: readonly ExportableFile[]
+  /** Changes with the year, semester, section or status: the selection
+   *  clears. A page change leaves it alone. */
+  scopeKey: string
+  /** `EXPORT_MAX_BYTES`, from the server. */
+  maxBytes: number
+  /** The ZIP's file name for the shown semester. */
+  zipName: string
 }) {
+  const [picked, setPicked] = useState<{
+    scope: string
+    ids: ReadonlySet<string>
+  }>({ scope: scopeKey, ids: new Set() })
+  // A new scope (year, semester, section or status) starts an empty
+  // selection, and going back doesn't bring the old one back.
+  if (picked.scope !== scopeKey) {
+    setPicked({ scope: scopeKey, ids: new Set() })
+  } else if (
+    [...picked.ids].some((id) => !files.some((file) => file.reportId === id))
+  ) {
+    // A row that left the list (a refresh) leaves the selection for good:
+    // it doesn't come back ticked when it returns.
+    setPicked({
+      scope: scopeKey,
+      ids: new Set(
+        [...picked.ids].filter((id) =>
+          files.some((file) => file.reportId === id)
+        )
+      ),
+    })
+  }
+  const selectedFiles = files.filter(
+    (file) => picked.scope === scopeKey && picked.ids.has(file.reportId)
+  )
+  const selectedIds = selectedFiles.map((file) => file.reportId)
+  const selectedBytes = selectedFiles.reduce(
+    (sum, file) => sum + file.fileSize,
+    0
+  )
+  const selected = new Set(selectedIds)
+
+  function toggle(reportId: string) {
+    const next = new Set(selected)
+    if (!next.delete(reportId)) next.add(reportId)
+    setPicked({ scope: scopeKey, ids: next })
+  }
+
+  function toggleAll() {
+    setPicked({
+      scope: scopeKey,
+      ids:
+        files.length > 0 && selected.size === files.length
+          ? new Set()
+          : new Set(files.map((file) => file.reportId)),
+    })
+  }
+
   const [stopKey, setStopKey] = useState<string | null>(null)
   const [refs] = useState(() => new Map<number, HTMLTableRowElement>())
 
@@ -72,6 +140,14 @@ export function ReportTable({
     i: number
   ) {
     if (event.target !== event.currentTarget) return
+    if (event.key === " ") {
+      // Space never scrolls the page from a row; on a row with a file it
+      // ticks the row, and focus stays.
+      event.preventDefault()
+      const reportId = rows[i]?.reportId
+      if (reportId && rows[i]?.fileName) toggle(reportId)
+      return
+    }
     const target = rowFocusTarget(event.key, i, rows.length - 1)
     if (target === null) return
     event.preventDefault()
@@ -140,7 +216,19 @@ export function ReportTable({
                       "font-semibold whitespace-nowrap"
                     )}
                   >
-                    {row.name}
+                    <span className="flex items-center gap-2">
+                      {row.reportId && row.fileName ? (
+                        <Checkbox
+                          checked={selected.has(row.reportId)}
+                          tabIndex={-1}
+                          aria-label={`Select ${row.name}'s report`}
+                          onCheckedChange={() => toggle(row.reportId!)}
+                        />
+                      ) : (
+                        <span aria-hidden className="size-4 shrink-0" />
+                      )}
+                      {row.name}
+                    </span>
                   </th>
                   <td className={CELL}>{row.section}</td>
                   <td className={CELL}>{row.positions}</td>
@@ -184,13 +272,24 @@ export function ReportTable({
         </table>
       </div>
       <div className="md:hidden">
-        <ReportList rows={rows} />
+        <ReportList rows={rows} selected={selected} onToggle={toggle} />
       </div>
     </>
   )
 
   return (
     <div>
+      {/* One place, outside the empty state, so a running export keeps its
+          busy state when the list empties. */}
+      <ExportBar
+        total={files.length}
+        selectedIds={selectedIds}
+        selectedBytes={selectedBytes}
+        maxBytes={maxBytes}
+        zipName={zipName}
+        onToggleAll={toggleAll}
+        hidden={emptyNode !== null}
+      />
       {emptyNode ?? content}
       <ReviewDrawer rows={rows} termText={termText} />
       {!emptyNode && pageCount > 1 ? (

@@ -20,6 +20,10 @@ export const REPORT_ERROR_COPY = {
     "Something changed since you opened this. Review the latest and try again.",
   "reports.invalid_note": "Add a note so they know what to fix.",
   "reports.open_failed": "Couldn't open the file — try again.",
+  "reports.export_too_many": "Select up to 100 files per export",
+  "reports.export_too_large":
+    "That's too much to export at once — select fewer files.",
+  "reports.invalid_export": "Export failed — try again, or export fewer files.",
   "reports.save_failed": "Couldn't save — try again.",
 } as const
 

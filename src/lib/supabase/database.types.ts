@@ -629,6 +629,52 @@ export type Database = {
           },
         ]
       }
+      report_exports: {
+        Row: {
+          export_id: string
+          exported_at: string
+          exported_by: string
+          file_version: number
+          report_id: string
+        }
+        Insert: {
+          export_id: string
+          exported_at?: string
+          exported_by: string
+          file_version: number
+          report_id: string
+        }
+        Update: {
+          export_id?: string
+          exported_at?: string
+          exported_by?: string
+          file_version?: number
+          report_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "report_exports_exported_by_fkey"
+            columns: ["exported_by"]
+            isOneToOne: false
+            referencedRelation: "member_directory"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "report_exports_exported_by_fkey"
+            columns: ["exported_by"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "report_exports_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: false
+            referencedRelation: "accomplishment_reports"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sections: {
         Row: {
           id: string
@@ -1285,6 +1331,10 @@ export type Database = {
         Args: { step: Database["public"]["Enums"]["onboarding_step"] }
         Returns: undefined
       }
+      record_report_export: {
+        Args: { file_versions: number[]; report_ids: string[] }
+        Returns: string
+      }
       record_report_file: {
         Args: { expected_file_version?: number; upload_id: string }
         Returns: string
@@ -1297,6 +1347,20 @@ export type Database = {
         Returns: {
           can_replace: boolean
           report_id: string
+        }[]
+      }
+      report_export_files: {
+        Args: { ids: string[] }
+        Returns: {
+          academic_year: string
+          desk_name: string
+          file_mime: string
+          file_path: string
+          file_size: number
+          file_version: number
+          member_name: string
+          report_id: string
+          semester: Database["public"]["Enums"]["semester"]
         }[]
       }
       report_review_capabilities: {

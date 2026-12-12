@@ -111,6 +111,8 @@ export type ReportRecord = {
   status: Exclude<CardStatus, "not_submitted">
   fileName: string
   fileMime: string
+  /** Bytes, for the export's cap. */
+  fileSize: number
   fileVersion: number
   fileUploadedAt: string
   deskId: string | null
@@ -143,6 +145,8 @@ export type ReportRow = {
   status: CardStatus
   fileName: string | null
   fileMime: string | null
+  /** Bytes; null on a Not submitted row. */
+  fileSize: number | null
   /** Null on a Not submitted row. */
   fileVersion: number | null
   uploadedAt: string | null
@@ -187,6 +191,7 @@ export function buildRows(
       status: report.status,
       fileName: report.fileName,
       fileMime: report.fileMime,
+      fileSize: report.fileSize,
       fileVersion: report.fileVersion,
       uploadedAt: report.fileUploadedAt,
       canAccept: false,
@@ -206,6 +211,7 @@ export function buildRows(
           status: "not_submitted",
           fileName: null,
           fileMime: null,
+          fileSize: null,
           fileVersion: null,
           uploadedAt: null,
           canAccept: false,
@@ -272,9 +278,23 @@ export function paginate(rows: readonly ReportRow[], page: number): PageOfRows {
   }
 }
 
+/** A filtered row that has a file: what Export Selected may take. */
+export type ExportableFile = { reportId: string; fileSize: number }
+
+/** Every row with a file, whatever the page. */
+export function exportableFiles(rows: readonly ReportRow[]): ExportableFile[] {
+  return rows.flatMap((row) =>
+    row.reportId !== null && row.fileName !== null && row.fileSize !== null
+      ? [{ reportId: row.reportId, fileSize: row.fileSize }]
+      : []
+  )
+}
+
 export type TableView = {
   counts: Record<StatusFilter, number>
   page: PageOfRows
+  /** Every filtered row with a file, across pages (select all). */
+  files: ExportableFile[]
   /** The term has no report at all (rows are all Not submitted). */
   noReports: boolean
 }
@@ -285,9 +305,11 @@ export function viewRows(
   filters: Pick<ReportFilters, "section" | "status" | "page">
 ): TableView {
   const narrowed = inSection(allRows, filters.section)
+  const filtered = filterByStatus(narrowed, filters.status)
   return {
     counts: countByStatus(narrowed),
-    page: paginate(filterByStatus(narrowed, filters.status), filters.page),
+    page: paginate(filtered, filters.page),
+    files: exportableFiles(filtered),
     noReports: allRows.every((row) => row.status === "not_submitted"),
   }
 }
