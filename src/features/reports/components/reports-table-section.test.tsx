@@ -22,6 +22,7 @@ vi.mock("../queries", () => ({
   getEarlierReportsWaiting,
   getReviewCapabilities,
 }))
+vi.mock("@/lib/env.server", () => ({ exportMaxBytes: 150 * 1024 * 1024 }))
 vi.mock("./report-filters", () => ({ ReportFilterBar: () => null }))
 vi.mock("./report-table", () => ({ ReportTable: () => null }))
 

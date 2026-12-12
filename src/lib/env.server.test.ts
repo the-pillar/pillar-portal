@@ -25,6 +25,7 @@ type Env = {
   EMAIL_DAILY_LIMIT?: string
   EMAIL_MONTHLY_LIMIT?: string
   EMAIL_CONFIRMATION_DAILY_CAP?: string
+  EXPORT_MAX_BYTES?: string
 }
 
 // Stubs every variable the module reads (unset unless given, but for a valid
@@ -49,6 +50,7 @@ async function loadServerEnv(env: Env = {}) {
   vi.stubEnv("EMAIL_DAILY_LIMIT", env.EMAIL_DAILY_LIMIT)
   vi.stubEnv("EMAIL_MONTHLY_LIMIT", env.EMAIL_MONTHLY_LIMIT)
   vi.stubEnv("EMAIL_CONFIRMATION_DAILY_CAP", env.EMAIL_CONFIRMATION_DAILY_CAP)
+  vi.stubEnv("EXPORT_MAX_BYTES", env.EXPORT_MAX_BYTES)
   vi.stubEnv(
     "NEXT_PUBLIC_SUPABASE_URL",
     "NEXT_PUBLIC_SUPABASE_URL" in env
@@ -73,6 +75,7 @@ describe("serverEnv", () => {
       "EMAIL_FROM",
       "EMAIL_MODE",
       "EMAIL_MONTHLY_LIMIT",
+      "EXPORT_MAX_BYTES",
       "PROTOTYPE_PERSONAS",
       "PROTOTYPE_PERSONA_PASSWORD",
       "RESEND_API_KEY",
@@ -277,6 +280,19 @@ describe("emailConfig", () => {
       monthlyLimit: 2500,
       confirmationCap: 30,
     })
+  })
+
+  it("caps a report export at 150 MB unless EXPORT_MAX_BYTES says otherwise", async () => {
+    expect((await loadServerEnv()).exportMaxBytes).toBe(157286400)
+    expect((await loadServerEnv({ EXPORT_MAX_BYTES: "" })).exportMaxBytes).toBe(
+      157286400
+    )
+    expect(
+      (await loadServerEnv({ EXPORT_MAX_BYTES: "52428800" })).exportMaxBytes
+    ).toBe(52428800)
+    await expect(loadServerEnv({ EXPORT_MAX_BYTES: "0" })).rejects.toThrow(
+      /EXPORT_MAX_BYTES: must be a positive whole number/
+    )
   })
 
   it.each(["0", "-1", "1.5", "many"])(

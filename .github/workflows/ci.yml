@@ -49,6 +49,9 @@ jobs:
       EMAIL_DAILY_LIMIT: "100"
       EMAIL_MONTHLY_LIMIT: "3000"
       EMAIL_CONFIRMATION_DAILY_CAP: "30"
+      # The report ZIP export's byte cap: 8+ digits so check:bundle can prove
+      # the browser only gets it as a prop value, never from the env.
+      EXPORT_MAX_BYTES: "157286400"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

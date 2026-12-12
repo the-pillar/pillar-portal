@@ -1,4 +1,7 @@
 {
   "regions": ["sin1"],
+  "functions": {
+    "src/app/api/reports/export/route.ts": { "supportsCancellation": true }
+  },
   "crons": [{ "path": "/api/cron/daily", "schedule": "0 0 * * *" }]
 }

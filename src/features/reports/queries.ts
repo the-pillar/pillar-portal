@@ -310,7 +310,7 @@ export async function getReportTableData(
     supabase
       .from("accomplishment_reports")
       .select(
-        "id, member_id, status, file_name, file_mime, file_version, file_uploaded_at, desk_id, position_ids, members!accomplishment_reports_member_id_fkey(name)"
+        "id, member_id, status, file_name, file_mime, file_size, file_version, file_uploaded_at, desk_id, position_ids, members!accomplishment_reports_member_id_fkey(name)"
       )
       .eq("term_id", termId),
     supabase.from("member_directory").select("id, name, positions"),
@@ -335,6 +335,7 @@ export async function getReportTableData(
       status: row.status,
       fileName: row.file_name,
       fileMime: row.file_mime,
+      fileSize: row.file_size,
       fileVersion: row.file_version,
       fileUploadedAt: row.file_uploaded_at,
       deskId: row.desk_id,

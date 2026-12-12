@@ -1,6 +1,7 @@
 import Link from "next/link"
 
 import type { FilterChipData } from "@/components/filter-chips"
+import { exportMaxBytes } from "@/lib/env.server"
 
 import {
   getEarlierReportsWaiting,
@@ -22,6 +23,7 @@ import {
   waitingLine,
   withReviewCapabilities,
 } from "../report-table"
+import { zipName } from "../export-names"
 import { termLabel } from "../terms"
 import { ReportFilterBar } from "./report-filters"
 import { ReportTable } from "./report-table"
@@ -115,6 +117,10 @@ export async function ReportsTableSection({
             : null
         }
         empty={emptyView(view, filters, termText, current)}
+        files={view.files}
+        scopeKey={[filters.term.id, filters.section, filters.status].join("|")}
+        maxBytes={exportMaxBytes}
+        zipName={zipName(filters.term)}
       />
     </div>
   )

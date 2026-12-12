@@ -77,3 +77,20 @@ export const acceptReportSchema = z.object({
 export const sendBackReportSchema = acceptReportSchema.extend({
   note: z.string().trim().min(1).max(REVIEW_NOTE_MAX),
 })
+
+/**
+ * The export request: report ids, each once. Over 100 is the database's and
+ * the route's `reports.export_too_many`, not a malformed body, so the schema
+ * only bounds the array against abuse.
+ */
+export const exportRequestSchema = z
+  .object({
+    ids: z.array(z.uuid()).min(1).max(1000),
+  })
+  .strict()
+  .refine((input) => new Set(input.ids).size === input.ids.length, {
+    path: ["ids"],
+    message: "ids must not repeat",
+  })
+
+export type ExportRequest = z.infer<typeof exportRequestSchema>

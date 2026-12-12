@@ -96,6 +96,7 @@ select pg_temp.new_member('00000000-0000-4000-e200-000000000007', 'ar-eic@exampl
 update public.terms set is_current = false where is_current;
 -- Staging may hold live intents and reports; the assertions below count them.
 delete from public.upload_intents;
+delete from public.report_exports;
 delete from public.accomplishment_reports;
 
 -- Pins.

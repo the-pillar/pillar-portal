@@ -83,6 +83,7 @@ select pg_temp.new_member('00000000-0000-4000-e400-000000000007', 'at-up2@exampl
 
 update public.terms set is_current = false where is_current;
 delete from public.upload_intents;
+delete from public.report_exports;
 delete from public.accomplishment_reports;
 insert into public.terms (id, academic_year, semester, is_current, opens_at, closes_at) values
   ('00000000-0000-4000-e400-0000000000f1', '2094-2095', '1st_sem', true, now() - interval '1 day', now() + interval '1 day');

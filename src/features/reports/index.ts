@@ -14,6 +14,9 @@ export type {
   ReportCommandState,
   ReportUploadResult,
 } from "./actions"
+export { exportStream, prepareExport } from "./export-zip"
+export type { ExportOutcome, ExportRefusal } from "./export-zip"
+export { exportRequestSchema } from "./schemas"
 export { ReportsTableSection } from "./components/reports-table-section"
 export { ReportSlot } from "./components/report-slot"
 export { ReportWindowForm } from "./components/report-window-form"

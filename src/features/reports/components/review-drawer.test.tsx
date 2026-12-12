@@ -82,6 +82,7 @@ const row = (over: Partial<ReportRow> = {}): ReportRow => ({
   status: "submitted",
   fileName: "ana.pdf",
   fileMime: "application/pdf",
+  fileSize: 1000,
   fileVersion: 1,
   uploadedAt: "2026-12-08T05:00:00Z",
   canAccept: true,

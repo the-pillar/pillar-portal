@@ -75,6 +75,7 @@ is:
 | `RESEND_WEBHOOK_SECRET` | Server-only, `whsec_...`, the signing secret of the Resend webhook that posts to `/api/webhooks/resend`; required in `send` mode, and without it the webhook refuses every request. Only `src/features/email` reads it |
 | `EMAIL_FROM` | Server-only, an address or `Name <address>`; required in `send` mode |
 | `EMAIL_DAILY_LIMIT`, `EMAIL_MONTHLY_LIMIT`, `EMAIL_CONFIRMATION_DAILY_CAP` | Server-only positive integers, defaulting to 100, 3000 and 30: Resend's free plan, counted per UTC day and month, and the daily cap on confirmation and status-code emails inside it |
+| `EXPORT_MAX_BYTES` | Server-only positive integer, default 157286400 (150 MB): the most bytes one report ZIP export may hold. The browser gets it from the page, never from the environment |
 
 ### Prototype personas
 

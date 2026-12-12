@@ -218,3 +218,8 @@ authenticated private.report_review_allowed(uuid, text)
 authenticated public.report_review_capabilities(uuid[])
 authenticated public.accept_report(uuid, integer)
 authenticated public.send_back_report(uuid, text, integer)
+
+# reports_export: the batch ZIP export's read and its record command (Story
+# 6.6)
+authenticated public.report_export_files(uuid[])
+authenticated public.record_report_export(uuid[], integer[])
