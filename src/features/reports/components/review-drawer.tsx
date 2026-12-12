@@ -74,6 +74,7 @@ export function ReviewDrawer({
   const [session, setSession] = useState<Session | null>(null)
   const [pending, setPending] = useState(false)
   const opener = useRef<HTMLElement | null>(null)
+  const returnedTo = useRef<HTMLElement | null>(null)
 
   // The URL asks for a report: the drawer opens on a fresh checklist and
   // pins that row. An id that isn't a reviewable row on this page opens
@@ -97,6 +98,14 @@ export function ReviewDrawer({
     if (requested === null) noteReviewLeft()
   }, [requested, pathname])
 
+  // A decision closes the drawer before its refresh takes the row's Review
+  // away, which would leave focus nowhere: the page's h1 takes it then.
+  useEffect(() => {
+    if (!returnedTo.current || returnedTo.current.isConnected) return
+    returnedTo.current = null
+    if (document.activeElement === document.body) focusHeading()
+  }, [rows])
+
   function requestClose() {
     if (pending) return
     closeReview()
@@ -114,14 +123,10 @@ export function ReviewDrawer({
     if (target) {
       event.preventDefault()
       target.focus()
+      returnedTo.current = target
       return
     }
-    const heading = document.querySelector<HTMLElement>("h1")
-    if (heading) {
-      event.preventDefault()
-      if (!heading.hasAttribute("tabindex")) heading.tabIndex = -1
-      heading.focus()
-    }
+    if (focusHeading()) event.preventDefault()
   }
 
   const row = session?.row
@@ -224,6 +229,15 @@ export function ReviewDrawer({
       </SheetContent>
     </Sheet>
   )
+}
+
+/** Focuses the page's h1; false when there is none. */
+function focusHeading(): boolean {
+  const heading = document.querySelector<HTMLElement>("h1")
+  if (!heading) return false
+  if (!heading.hasAttribute("tabindex")) heading.tabIndex = -1
+  heading.focus()
+  return true
 }
 
 /** The checklist, the note and the footer; its state lasts one opening. */

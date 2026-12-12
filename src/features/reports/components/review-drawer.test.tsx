@@ -475,6 +475,20 @@ describe("ReviewDrawer", () => {
     )
   })
 
+  it("moves focus to the heading when the row leaves after the drawer closed", async () => {
+    sendBackReportAction.mockResolvedValue({ ok: true })
+    const { again } = setup()
+    await open()
+    await userEvent.click(screen.getByRole("button", { name: "Send back" }))
+    const trigger = await screen.findByRole("button", {
+      name: "Review Ana Cruz's report",
+    })
+    await waitFor(() => expect(trigger).toHaveFocus())
+
+    again([])
+    expect(screen.getByRole("heading", { name: "Reports" })).toHaveFocus()
+  })
+
   it("has no axe violations", async () => {
     setup()
     const panel = await open()
