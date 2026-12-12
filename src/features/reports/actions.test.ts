@@ -405,6 +405,22 @@ describe("openReportFileAction", () => {
     expect(createSignedReadUrl).toHaveBeenCalledWith("p.pdf", undefined)
   })
 
+  it("makes a PDF an attachment under its own name when the admin table asks for one", async () => {
+    rereadReport.mockResolvedValue({
+      data: {
+        file_path: "p.pdf",
+        file_name: "r.pdf",
+        file_mime: "application/pdf",
+      },
+      error: null,
+    })
+    createSignedReadUrl.mockResolvedValue("https://signed/1")
+
+    await openReportFileAction(REPORT, true)
+
+    expect(createSignedReadUrl).toHaveBeenCalledWith("p.pdf", "r.pdf")
+  })
+
   it("makes a DOCX an attachment under its own name, and mints a URL per call", async () => {
     rereadReport.mockResolvedValue({
       data: { file_path: "p.docx", file_name: "r.docx", file_mime: DOCX },

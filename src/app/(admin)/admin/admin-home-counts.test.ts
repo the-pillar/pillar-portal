@@ -6,12 +6,14 @@ const {
   getHandedBackForViewer,
   getNoReplyForViewer,
   buildMessengerMessage,
+  countReportsToReviewForViewer,
 } = vi.hoisted(() => ({
   countPendingApprovalsForViewer: vi.fn(),
   countReviewQueueForViewer: vi.fn(),
   getHandedBackForViewer: vi.fn(),
   getNoReplyForViewer: vi.fn(),
   buildMessengerMessage: vi.fn(() => "the message"),
+  countReportsToReviewForViewer: vi.fn(),
 }))
 vi.mock("@/features/members", () => ({
   countPendingApprovalsForViewer,
@@ -28,6 +30,7 @@ vi.mock("@/features/tasks", () => ({
   getHandedBackForViewer,
   getNoReplyForViewer,
 }))
+vi.mock("@/features/reports", () => ({ countReportsToReviewForViewer }))
 vi.mock("@/lib/env.client", () => ({
   clientEnv: { NEXT_PUBLIC_SITE_URL: "https://pillar.example" },
 }))
@@ -52,7 +55,7 @@ const slot = (n: number, title: string, reason: string | null) => ({
 })
 
 describe("ADMIN_HOME_COUNTS", () => {
-  it("is the approvals card, then Needs reassignment, then the review queue's, then No reply yet, each read through its slice", () => {
+  it("is the approvals card, then Needs reassignment, then the review queue's, then Reports to review, then No reply yet, each read through its slice", () => {
     expect(ADMIN_HOME_COUNTS).toEqual([
       {
         id: "pending-approvals",
@@ -75,6 +78,13 @@ describe("ADMIN_HOME_COUNTS", () => {
         href: "/admin/tasks",
         family: "progress",
         count: countReviewQueueForViewer,
+      },
+      {
+        id: "reports-to-review",
+        label: "Reports to review",
+        href: "/admin/reports?status=submitted",
+        family: "progress",
+        count: countReportsToReviewForViewer,
       },
       {
         id: "no-reply",
@@ -157,7 +167,7 @@ describe("ADMIN_HOME_COUNTS", () => {
           ],
         },
       ])
-      const entry = ADMIN_HOME_COUNTS[3]
+      const entry = ADMIN_HOME_COUNTS[4]
       if (!("rows" in entry)) throw new Error("expected a list card")
       expect("linkLabel" in entry).toBe(false)
 

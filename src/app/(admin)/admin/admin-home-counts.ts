@@ -9,6 +9,7 @@ import {
   getNoReplyForViewer,
   taskHref,
 } from "@/features/tasks"
+import { countReportsToReviewForViewer } from "@/features/reports"
 import { clientEnv } from "@/lib/env.client"
 import { phtDayKey } from "@/lib/time"
 
@@ -125,6 +126,13 @@ export const ADMIN_HOME_COUNTS: readonly AdminHomeCount[] = [
     href: "/admin/tasks",
     family: "progress",
     count: countReviewQueueForViewer,
+  },
+  {
+    id: "reports-to-review",
+    label: "Reports to review",
+    href: "/admin/reports?status=submitted",
+    family: "progress",
+    count: countReportsToReviewForViewer,
   },
   {
     id: "no-reply",

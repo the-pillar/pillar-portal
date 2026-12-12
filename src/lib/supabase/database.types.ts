@@ -1101,6 +1101,7 @@ export type Database = {
           template: string
         }[]
       }
+      count_reports_to_review: { Args: never; Returns: number }
       create_task: {
         Args: {
           description: string
@@ -1292,6 +1293,15 @@ export type Database = {
         Returns: {
           can_replace: boolean
           report_id: string
+        }[]
+      }
+      report_storage_status: {
+        Args: never
+        Returns: {
+          average_bytes: number
+          limit_bytes: number
+          stored_reports: number
+          used_bytes: number
         }[]
       }
       reset_first_run: { Args: never; Returns: undefined }

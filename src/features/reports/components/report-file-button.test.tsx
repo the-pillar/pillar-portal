@@ -57,6 +57,25 @@ describe("ReportFileButton", () => {
     expect(window.open).not.toHaveBeenCalled()
   })
 
+  it("asks for an attachment on Download, never on Open file", async () => {
+    openReportFileAction.mockResolvedValue({
+      ok: true,
+      url: "https://signed/4",
+    })
+    render(<ReportFileButton reportId="r" download fileName="a.pdf" />)
+    await userEvent.click(screen.getByRole("button", { name: /Download/ }))
+    await waitFor(() =>
+      expect(openReportFileAction).toHaveBeenCalledWith("r", true)
+    )
+    cleanup()
+
+    render(<ReportFileButton reportId="r" download={false} fileName="a.pdf" />)
+    await userEvent.click(screen.getByRole("button", { name: /Open file/ }))
+    await waitFor(() =>
+      expect(openReportFileAction).toHaveBeenLastCalledWith("r", false)
+    )
+  })
+
   it("says it couldn't open the file and stays on the page", async () => {
     openReportFileAction.mockResolvedValue({
       ok: false,

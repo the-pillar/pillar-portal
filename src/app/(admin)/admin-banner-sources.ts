@@ -1,5 +1,7 @@
 import type { AdminBanner } from "@/lib/admin-banners"
 
+import { storageBanner } from "@/features/reports"
+
 import { backupBanner } from "./backup-banner"
 import { dailyJobBanner } from "./daily-job-banner"
 
@@ -26,4 +28,7 @@ export const ADMIN_BANNER_SOURCES: (() => Promise<AdminBanner[]>)[] = [
   // #1, Story 4.3: the daily job hasn't started in over 36 hours, or its
   // latest run had a failed step (production only).
   dailyJobBanner,
+  // #2, Story 6.4: report storage is at 80% or more (admins only). Its
+  // `since` is now, so it sorts after the older outages.
+  storageBanner,
 ]

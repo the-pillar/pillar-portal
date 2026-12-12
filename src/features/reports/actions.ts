@@ -272,11 +272,13 @@ export type OpenReportFileResult =
 /**
  * A 60-second signed URL for one click on Open file or Download (AD-10),
  * minted under the member's own session so the storage policy decides. A DOCX
- * is an attachment. The URL is returned to that click only: never stored,
+ * is an attachment, and so is any file asked for with `attachment` (the admin
+ * table's Download). The URL is returned to that click only: never stored,
  * logged or emailed.
  */
 export async function openReportFileAction(
-  reportId: unknown
+  reportId: unknown,
+  attachment: unknown = false
 ): Promise<OpenReportFileResult> {
   const parsed = reportIdSchema.safeParse(reportId)
   if (!parsed.success) return { ok: false, code: "reports.open_failed" }
@@ -301,7 +303,9 @@ export async function openReportFileAction(
 
   const url = await createSignedReadUrl(
     data.file_path,
-    data.file_mime === DOCX_TYPE ? data.file_name : undefined
+    data.file_mime === DOCX_TYPE || attachment === true
+      ? data.file_name
+      : undefined
   )
   if (!url) {
     after(() =>

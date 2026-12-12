@@ -203,3 +203,9 @@ authenticated public.record_report_file(uuid, integer)
 # authorize_upload and record_report_file above gained their replace
 # parameters)
 authenticated public.report_capabilities(uuid[])
+
+# reports_admin_table: the storage meter's read and the Reports to review
+# count (Story 6.4; private.files_bytes_used still has no grant)
+authenticated private.files_storage_used()
+authenticated public.report_storage_status()
+authenticated public.count_reports_to_review()

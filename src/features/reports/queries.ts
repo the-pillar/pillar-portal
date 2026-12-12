@@ -1,7 +1,17 @@
 import "server-only"
 
+import { cache } from "react"
+
 import { createClient } from "@/lib/supabase/server"
 
+import {
+  earlierWaiting,
+  type DirectoryMember,
+  type EarlierWaiting,
+  type ReportRecord,
+  type TableReference,
+  type TermOption,
+} from "./report-table"
 import type { Semester } from "./terms"
 
 export type CurrentTerm = {
@@ -188,3 +198,220 @@ export async function canCreateReport(): Promise<boolean> {
   }
   return data === true
 }
+
+// PostgREST returns at most this many rows; a read that fills it may have
+// been cut short, so the table throws rather than show a short list.
+const ROW_LIMIT = 1000
+
+function cutShort(rows: readonly unknown[] | null, what: string) {
+  if ((rows?.length ?? 0) >= ROW_LIMIT) {
+    throw new Error(
+      `${what}: ${ROW_LIMIT} rows or more, so the read may be cut short`
+    )
+  }
+}
+
+/** Every semester, newest first. A failed read throws. */
+export async function getTerms(): Promise<TermOption[]> {
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from("terms")
+    .select("id, academic_year, semester, is_current")
+    .order("academic_year", { ascending: false })
+    .order("semester", { ascending: false })
+  if (error) throw new Error(`getTerms: ${error.message}`, { cause: error })
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    academicYear: row.academic_year,
+    semester: row.semester,
+    isCurrent: row.is_current,
+  }))
+}
+
+/**
+ * The semesters before the shown one that still have reports Submitted and
+ * waiting for this admin (not their own), one entry each, oldest first, each
+ * linking to that semester filtered to Submitted. RLS lets admins read every
+ * report; a failed read throws.
+ */
+export async function getEarlierReportsWaiting(
+  shown: TermOption,
+  current: TermOption | null,
+  viewerId: string
+): Promise<EarlierWaiting[]> {
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from("accomplishment_reports")
+    .select("terms(id, academic_year, semester, is_current)")
+    .eq("status", "submitted")
+    .neq("member_id", viewerId)
+  if (error) {
+    throw new Error(`getEarlierReportsWaiting: ${error.message}`, {
+      cause: error,
+    })
+  }
+  cutShort(data, "getEarlierReportsWaiting")
+  const terms = (data ?? []).flatMap((row) =>
+    row.terms
+      ? [
+          {
+            id: row.terms.id,
+            academicYear: row.terms.academic_year,
+            semester: row.terms.semester,
+            isCurrent: row.terms.is_current,
+          },
+        ]
+      : []
+  )
+  return earlierWaiting(terms, shown, current)
+}
+
+export type ReportTableData = {
+  reports: ReportRecord[]
+  members: DirectoryMember[]
+}
+
+type DirectoryPosition = {
+  position?: unknown
+  desk_id?: unknown
+}
+
+/** The sections and position titles the table names things with. */
+export async function getTableReference(): Promise<TableReference> {
+  const supabase = await createClient()
+  const [desks, positions] = await Promise.all([
+    supabase.from("desks").select("id, name").order("sort_order"),
+    supabase.from("positions").select("id, report_title"),
+  ])
+  if (desks.error || positions.error) {
+    const error = desks.error ?? positions.error
+    throw new Error(`getTableReference: ${error?.message}`, { cause: error })
+  }
+  return {
+    desks: desks.data ?? [],
+    positionTitles: new Map(
+      (positions.data ?? []).map((row) => [row.id, row.report_title])
+    ),
+  }
+}
+
+/**
+ * What the report table is composed from, for one term: its reports (with
+ * each member's name, deactivated members included) and the active members.
+ * RLS gates every read. A failed read, or one that fills the 1,000-row cap,
+ * throws.
+ */
+export async function getReportTableData(
+  termId: string
+): Promise<ReportTableData> {
+  const supabase = await createClient()
+  const [reports, members] = await Promise.all([
+    supabase
+      .from("accomplishment_reports")
+      .select(
+        "id, member_id, status, file_name, file_mime, file_uploaded_at, desk_id, position_ids, members!accomplishment_reports_member_id_fkey(name)"
+      )
+      .eq("term_id", termId),
+    supabase.from("member_directory").select("id, name, positions"),
+  ])
+  for (const [what, result] of [
+    ["reports", reports],
+    ["members", members],
+  ] as const) {
+    if (result.error) {
+      throw new Error(`getReportTableData: ${what}: ${result.error.message}`, {
+        cause: result.error,
+      })
+    }
+    cutShort(result.data, `getReportTableData ${what}`)
+  }
+
+  return {
+    reports: (reports.data ?? []).map((row) => ({
+      id: row.id,
+      memberId: row.member_id,
+      memberName: row.members?.name ?? FORMER_MEMBER,
+      status: row.status,
+      fileName: row.file_name,
+      fileMime: row.file_mime,
+      fileUploadedAt: row.file_uploaded_at,
+      deskId: row.desk_id,
+      positionIds: row.position_ids,
+    })),
+    members: (members.data ?? []).flatMap((row) =>
+      row.id !== null && row.name !== null
+        ? [
+            {
+              id: row.id,
+              name: row.name,
+              positions: (Array.isArray(row.positions)
+                ? (row.positions as DirectoryPosition[])
+                : []
+              ).flatMap((entry) =>
+                typeof entry.position === "string"
+                  ? [
+                      {
+                        position: entry.position,
+                        deskId:
+                          typeof entry.desk_id === "string"
+                            ? entry.desk_id
+                            : null,
+                      },
+                    ]
+                  : []
+              ),
+            },
+          ]
+        : []
+    ),
+  }
+}
+
+/**
+ * Reports waiting for this viewer's review, across every semester
+ * (`count_reports_to_review`): the database counts Submitted reports other
+ * than their own for a top editor, and 0 for anyone else. A failed read
+ * throws.
+ */
+export async function countReportsToReviewForViewer(): Promise<number> {
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc("count_reports_to_review")
+  if (error) {
+    throw new Error(`countReportsToReviewForViewer: ${error.message}`, {
+      cause: error,
+    })
+  }
+  return data ?? 0
+}
+
+export type ReportStorage = {
+  usedBytes: number
+  limitBytes: number
+  storedReports: number
+  averageBytes: number
+}
+
+/**
+ * Report storage for an admin (`report_storage_status`): the bytes
+ * `authorize_upload` counts against its limit, the limit, and the stored
+ * reports' count and average size. Null for anyone else (the database returns
+ * no row). Shared by the meter and the banner within one request; a failed
+ * read throws.
+ */
+export const getReportStorage = cache(
+  async (): Promise<ReportStorage | null> => {
+    const supabase = await createClient()
+    const { data, error } = await supabase.rpc("report_storage_status")
+    if (error) {
+      throw new Error(`getReportStorage: ${error.message}`, { cause: error })
+    }
+    const row = data?.[0]
+    if (!row) return null
+    return {
+      usedBytes: Number(row.used_bytes),
+      limitBytes: Number(row.limit_bytes),
+      storedReports: Number(row.stored_reports),
+      averageBytes: Number(row.average_bytes),
+    }
+  }
+)
