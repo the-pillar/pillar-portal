@@ -39,6 +39,9 @@ const ROWS = [
   }),
 ]
 
+// No CSS here, so the table and the phone list both render.
+const table = () => within(screen.getByRole("table"))
+
 const view = (over: Partial<React.ComponentProps<typeof ReportTable>> = {}) => (
   <ReportTable
     rows={ROWS}
@@ -72,9 +75,9 @@ describe("ReportTable", () => {
     expect(
       within(first).getByRole("img", { name: "Status: Submitted" })
     ).toBeInTheDocument()
-    expect(screen.getAllByRole("button", { name: /^Download: / })).toHaveLength(
-      2
-    )
+    expect(
+      table().getAllByRole("button", { name: /^Download: / })
+    ).toHaveLength(2)
     const none = screen.getByRole("row", { name: /Member c/ })
     expect(
       within(none).getByRole("img", { name: "Status: Not submitted" })
@@ -133,19 +136,45 @@ describe("ReportTable", () => {
     await user.tab()
 
     expect(
-      screen.getByRole("button", { name: "Download: a.pdf" })
+      table().getByRole("button", { name: "Download: a.pdf" })
     ).toHaveFocus()
   })
 
   it("does not move row focus from keys pressed inside a Download", async () => {
     const user = userEvent.setup()
     render(view())
-    const button = screen.getByRole("button", { name: "Download: a.pdf" })
+    const button = table().getByRole("button", { name: "Download: a.pdf" })
     button.focus()
 
     await user.keyboard("{ArrowDown}")
 
     expect(button).toHaveFocus()
+  })
+
+  it("lists the same rows for phones, with the file details only where a file is", () => {
+    render(view())
+    const items = within(
+      screen.getByRole("list", { name: "Reports" })
+    ).getAllByRole("listitem")
+    expect(items).toHaveLength(3)
+
+    const first = within(items[0])
+    expect(first.getByText("Member a")).toBeInTheDocument()
+    expect(first.getByText("Layout · Layout Artist")).toBeInTheDocument()
+    expect(
+      first.getByRole("img", { name: "Status: Submitted" })
+    ).toBeInTheDocument()
+    expect(first.getByText("a.pdf")).toBeInTheDocument()
+    expect(first.getByText("Dec 8, 1:00 PM")).toBeInTheDocument()
+    expect(
+      first.getByRole("button", { name: "Download: a.pdf" })
+    ).toBeInTheDocument()
+
+    const none = within(items[2])
+    expect(
+      none.getByRole("img", { name: "Status: Not submitted" })
+    ).toBeInTheDocument()
+    expect(none.queryByRole("button")).not.toBeInTheDocument()
   })
 
   it("links Previous and Next as pages of a URL", () => {
@@ -188,6 +217,7 @@ describe("ReportTable", () => {
     )
 
     expect(screen.queryByRole("table")).not.toBeInTheDocument()
+    expect(screen.queryByRole("list")).not.toBeInTheDocument()
     expect(
       screen.getByRole("heading", { name: "No reports match these filters." })
     ).toBeInTheDocument()

@@ -12,6 +12,7 @@ import { REPORT_BADGE } from "../report-status"
 import { rowFocusTarget, type EmptyView, type ReportRow } from "../report-table"
 import { dayAndTime } from "../report-window"
 import { ReportFileButton } from "./report-file-button"
+import { ReportList } from "./report-list"
 
 const CELL = "px-3 py-2 align-middle"
 // The Name column stays put while the table scrolls sideways.
@@ -26,7 +27,8 @@ const STICKY_FOCUS =
  * Positions · Status · File · Uploaded (PHT) · Download. Focus is a roving
  * tabindex over the rows: Tab enters on one row, the up and down arrows (and
  * Home and End) move between rows, and Tab from a row reaches its Download.
- * Below `lg` it scrolls sideways. Previous and Next are links, so a page
+ * Below `md` the same rows are a list (`ReportList`); between `md` and `lg`
+ * the table scrolls sideways. CSS shows one of the two. Previous and Next are links, so a page
  * is a URL. `empty` replaces the table when there is nothing to list.
  */
 export function ReportTable({
@@ -80,8 +82,8 @@ export function ReportTable({
   return (
     <div>
       {/* `relative` keeps the sr-only column label inside this scroller; without
-          it the label widens the whole page on a phone. */}
-      <div className="relative overflow-x-auto rounded-lg bg-card shadow-card">
+          it the label widens the whole page on a narrow screen. */}
+      <div className="relative hidden overflow-x-auto rounded-lg bg-card shadow-card md:block">
         <table className="w-full min-w-[56rem] border-collapse text-left text-sm">
           <caption className="sr-only">Reports</caption>
           <thead>
@@ -175,6 +177,9 @@ export function ReportTable({
             })}
           </tbody>
         </table>
+      </div>
+      <div className="md:hidden">
+        <ReportList rows={rows} />
       </div>
       {pageCount > 1 ? (
         <nav

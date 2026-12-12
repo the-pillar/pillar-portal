@@ -1,0 +1,60 @@
+import { StatusBadge } from "@/components/status-badge"
+
+import { REPORT_BADGE } from "../report-status"
+import type { ReportRow } from "../report-table"
+import { dayAndTime } from "../report-window"
+import { ReportFileButton } from "./report-file-button"
+
+/**
+ * The report table's rows on a phone: one block per row, so the status, the
+ * file and its Download show without scrolling sideways.
+ */
+export function ReportList({ rows }: { rows: readonly ReportRow[] }) {
+  return (
+    <ul
+      aria-label="Reports"
+      className="overflow-hidden rounded-lg bg-card shadow-card"
+    >
+      {rows.map((row) => {
+        const badge = REPORT_BADGE[row.status]
+        return (
+          <li
+            key={row.key}
+            className="flex flex-col gap-1 border-b border-border px-3.5 py-3 last:border-b-0"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <p className="min-w-0 font-semibold break-words">{row.name}</p>
+              <span className="shrink-0">
+                <StatusBadge family={badge.family} label={badge.label} />
+              </span>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {[row.section, row.positions].filter(Boolean).join(" · ")}
+            </p>
+            {row.reportId && row.fileName ? (
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0 text-sm">
+                  <p className="truncate" title={row.fileName}>
+                    {row.fileName}
+                  </p>
+                  {row.uploadedAt ? (
+                    <p className="text-muted-foreground">
+                      {dayAndTime(row.uploadedAt)}
+                    </p>
+                  ) : null}
+                </div>
+                <div className="max-w-[50%] shrink-0">
+                  <ReportFileButton
+                    reportId={row.reportId}
+                    download
+                    fileName={row.fileName}
+                  />
+                </div>
+              </div>
+            ) : null}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
